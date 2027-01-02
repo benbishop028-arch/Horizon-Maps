@@ -740,6 +740,7 @@ private fun ArrowSection(prefs: Prefs, engine: NavEngine) {
     }
     SGroup(L.t("Route line")) {
         SToggle(prefs, L.t("3D flags"), PreferenceKeys.FLAGS_3D, true, L.t("A tall flag at where you're going, and smaller amber ones at your stops, standing above the buildings so you can see them from a distance"))
+        SToggle(prefs, L.t("Line on the street"), PreferenceKeys.ROAD_LINE, true, L.t("Draws the route line on the streets as the map shows them. If the line is ever on a wrong road, turn this off"))
         SToggle(prefs, L.t("Turn arrow on the route"), "turnarrows", true, L.t("A white arrow through the next junction or roundabout"))
         SToggle(prefs, L.t("Chevrons along the route"), "routechevrons", true, L.t("Small arrows along the line when zoomed in"))
         SToggle(prefs, L.t("Route glow"), "ribbon", com.headunit.launcher.DeviceClass.strong(), L.t("A soft glow round the route line. Off is lighter work for a slow head unit"))

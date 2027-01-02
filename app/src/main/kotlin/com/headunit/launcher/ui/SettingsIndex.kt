@@ -145,6 +145,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Keep the arrow to the side", "When the cards fold away, instead of moving to the middle", "Where your arrow sits", 4),
     SettingRef("Turn arrow on the route", "A white arrow through the next junction or roundabout", "Route line", 4),
     SettingRef("3D flags", "Tall flags at where you're going and your stops", "Route line", 4),
+    SettingRef("Line on the street", "Draws the route line on the streets as the map shows them. If the line is ever on a wrong road, turn this off", "Route line", 4),
     SettingRef("Chevrons along the route", "Small arrows along the line when zoomed in", "Route line", 4),
     SettingRef("Route glow", "A soft glow round the route line", "Route line", 4),
     SettingRef("Flowing light along the route", "", "Route line", 4),

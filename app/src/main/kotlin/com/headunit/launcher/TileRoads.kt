@@ -38,6 +38,36 @@ internal object TileRoads {
         return if (all) out else null
     }
 
+    private val keptRoads = object : LinkedHashMap<String, List<Line>>(8, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, List<Line>>?) = size > 4 }
+
+    /**
+     * Only the roads along a line ([at]: places on it, close together), or null when one of its tiles can't be had now. Fetches if it must:
+     * background threads only. (Its own few tiles, kept apart from [around]'s: following a route would push out the ones round you.)
+     */
+    fun along(tiles: BuildingTiles, at: List<LL>): List<Line>? {
+        val want = LinkedHashSet<Pair<Int, Int>>(); val d = 0.03   // (about 50 m: a road can lie just over the edge)
+        for (p in at) {
+            val fx = tileX(p.lon, tiles.Z); val fy = tileY(p.lat, tiles.Z)
+            for (x in Math.floor(fx - d).toInt()..Math.floor(fx + d).toInt()) for (y in Math.floor(fy - d).toInt()..Math.floor(fy + d).toInt()) want += x to y
+        }
+        val out = ArrayList<Line>()
+        for ((x, y) in want) out += synchronized(keptRoads) { keptRoads["$x/$y"] } ?:
+            readRoads(tiles.bytes(x, y) ?: return null, x, y, tiles.Z).also { synchronized(keptRoads) { keptRoads["$x/$y"] = it } }
+        return out
+    }
+
+    fun readRoads(tile: ByteArray, tx: Int, ty: Int, z: Int): List<Line> {
+        val out = ArrayList<Line>()
+        BuildingMesh.features(tile, setOf("transportation")) { _, extent, type, tag, geom ->
+            val cls = tag("class") as? String
+            if (type != 2 || cls == null || cls !in ROADS || cls == "rail") return@features
+            val ramp = (tag("ramp") as? Number)?.toInt() == 1; val one = (tag("oneway") as? Number)?.toInt() ?: 0; val tunnel = tag("brunnel") == "tunnel"
+            for (l in BuildingMesh.lines(geom())) if (l.size >= 4)
+                out += Line(cls, ramp, one, tunnel, DoubleArray(l.size) { i -> if (i % 2 == 0) tileLon(tx + l[i] / extent.toDouble(), z) else tileLat(ty + l[i] / extent.toDouble(), z) })
+        }
+        return out
+    }
+
     private val BIG = setOf("motorway", "trunk", "primary", "secondary")
     // (as [kept], for the larger tiles: only the woods, the parks and the big roads through them)
     private val keptWide = object : LinkedHashMap<String, Part>(16, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Part>?) = size > 16 }

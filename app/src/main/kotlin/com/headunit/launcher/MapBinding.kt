@@ -4384,6 +4384,9 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     private var mainSev: IntArray? = null
     private var mainUnknown: BooleanArray? = null
     private var mainOff = 0
+    /** For each of [main]'s points the route point it stands for, where points were put in between (see [RoadLine]); null: they are the route's own, from [mainOff] on. */
+    private var mainIdx: IntArray? = null
+    private fun routeIndex(j: Int): Int = mainIdx?.let { if (it.isEmpty()) 0 else it[j.coerceIn(0, it.size - 1)] } ?: (mainOff + j)
 
     /** Route colour: blue (a deeper blue by day, like the progress bar), amber where traffic is slow, red where it's heavy. */
     // (the same colours as before, now blended: "sev" is 0 for clear, 1 slow and 2 heavy, and between those where one turns into the
@@ -4774,7 +4777,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         try { srcM("dl-flow")?.featureCollection(if (pts.size < 2) FeatureCollection.fromFeatures(ArrayList<Feature>()) else FeatureCollection.fromFeatures(arrayListOf(line(pts)))) } catch (e: Exception) { }
         if (pts.size < 2) { s.featureCollection(empty()); return }
         val sev = mainSev
-        fun level(j0: Int): Int { val j = origIdx?.getOrNull(j0) ?: j0; return if (sev != null && mainOff + j in sev.indices) sev[mainOff + j] else 0 }
+        fun level(j0: Int): Int { val j = routeIndex(origIdx?.getOrNull(j0) ?: j0); return if (sev != null && j in sev.indices) sev[j] else 0 }
         // where the turn arrow is drawn, the route line underneath is left out (cut at the exact points where the arrow starts and ends,
         // not at the nearest route point), so none of it shows round the arrow's edges
         // ...but only while the arrow is drawn (zoom 13 and in): zoomed further out the arrow isn't shown, and the cut left a gap
@@ -4799,7 +4802,7 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
             // (and with Horizon's own traffic, where it isn't known)
             val un = mainUnknown
             val hollow = if (un == null) HorizonTraffic.NONE else FeatureCollection.fromFeatures(
-                HorizonTraffic.runs(pts.size - 1) { j0 -> un.getOrElse(mainOff + (origIdx?.getOrNull(j0) ?: j0)) { false } && level(j0) == 0 }.map { (a, b) -> line(pts.subList(a, b + 1)) }).toJson()
+                HorizonTraffic.runs(pts.size - 1) { j0 -> un.getOrElse(routeIndex(origIdx?.getOrNull(j0) ?: j0)) { false } && level(j0) == 0 }.map { (a, b) -> line(pts.subList(a, b + 1)) }).toJson()
             if (hollow != mirUnknownSent) { mirUnknownSent = hollow; m.routeUnknown(hollow) }
         }
     }
@@ -5069,8 +5072,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     }
 
     // ---- data from the engine ----
-    fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null, unknown: BooleanArray? = null) {
-        main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainUnknown = unknown; mainOff = 0; pushRoute(); pushSignals()
+    fun setRoute(mainPts: List<LL>, altPts: List<List<LL>>, sev: IntArray? = null, unknown: BooleanArray? = null, idx: IntArray? = null) {
+        mainIdx = idx; main = mainPts; alts = altPts.map { MapRouteGeometry.roundCorners(it).first }; mainSev = sev; mainUnknown = unknown; mainOff = 0; pushRoute(); pushSignals()
         if (mainPts.isEmpty()) { setAvgZones(emptyList(), emptyList()); setTunnels(emptyList()); setClosed(emptyList()); setCrossings(emptyList()); setSpeedBumps(emptyList()); setStopSigns(emptyList()); setGiveWaySigns(emptyList()); setBoxJunctions(emptyList()); setSignPill(null) }
         if (mainPts.size >= 2) loadSignalsAlong(mainPts) else { sigRoute = null; signalToken++; signalBusy = false; signalStage = "no route" }
         val on = mainPts.isNotEmpty()
@@ -6485,6 +6488,18 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
     /** The car screen's cards end here, in pixels from the top (NaN: no such line): the road name's bottom goes on it ([ScreenFit.nameOnLine]). */
     @Volatile private var nameLine = Float.NaN
     private var nameOnLine = false
+    /**
+     * Where the road name and your arrow above it are now, as parts of the screen (left, top, right, bottom), for what has to keep clear of
+     * them (the map's credit on the car's screen, #949). All zero while no name shows. Main thread.
+     */
+    fun nameBox(): FloatArray {
+        val v = roadView; val w = mapView.width.toFloat(); val h = mapView.height.toFloat()
+        val lp = v.layoutParams
+        if (v.visibility != android.view.View.VISIBLE || roadHidden || lp == null || lp.width <= 0 || w <= 0f || h <= 0f) return FloatArray(4)
+        val up = 60f * mapView.resources.displayMetrics.density
+        return floatArrayOf(v.translationX / w, (v.translationY - up) / h, (v.translationX + lp.width) / w, (v.translationY + lp.height) / h)
+    }
+
     fun setNameLine(y: Float) {
         if (y == nameLine || y.isNaN() && nameLine.isNaN()) return
         nameLine = y
@@ -6589,8 +6604,8 @@ class MapBinding(private val ctx: Context, fast: Boolean = false, res: Float = 1
         s.feature(line(pts))
     }
 
-    fun setMainOnly(mainPts: List<LL>, sev: IntArray? = null, firstSeg: Int = 0, unknown: BooleanArray? = null) {
-        main = mainPts; mainSev = sev; mainUnknown = unknown; mainOff = firstSeg; setLine(main)
+    fun setMainOnly(mainPts: List<LL>, sev: IntArray? = null, firstSeg: Int = 0, unknown: BooleanArray? = null, idx: IntArray? = null) {
+        mainIdx = idx; main = mainPts; mainSev = sev; mainUnknown = unknown; mainOff = firstSeg; setLine(main)
         // the lights are picked against the route: as the drawn stretch of route moves on, pick them again (they used to stay as
         // they were for the first stretch, so lights further along never appeared)
         pushSignals()

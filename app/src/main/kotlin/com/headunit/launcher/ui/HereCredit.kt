@@ -50,7 +50,7 @@ internal fun HereCredit(engine: NavEngine, beside: Boolean, area: FloatArray = f
 @Composable
 internal fun CarMapCredit(engine: NavEngine, area: FloatArray, taken: () -> List<FloatArray>) {
     val sat = engine.prefs.b(com.headunit.launcher.PreferenceKeys.SATELLITE, false)
-    FloatingCredit(carCredit(sat, engine.hasKey, hereCreditUp(engine)), true, area, null, taken)
+    FloatingCredit(carCredit(sat, engine.hasKey, hereCreditUp(engine)), true, area, null, taken, top = true)
 }
 
 /** The makers of what's on the map now: always the map's own, then the satellite photos' ([ownKey]: TomTom's) and the traffic's. */
@@ -59,7 +59,7 @@ internal fun carCredit(satellite: Boolean, ownKey: Boolean, here: Boolean): Stri
 
 /** [text] small on the map, where [creditPlace] finds room. [tap]: null on the car's screen, where it is only words. */
 @Composable
-private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap: (() -> Unit)?, taken: () -> List<FloatArray>) {
+private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap: (() -> Unit)?, taken: () -> List<FloatArray>, top: Boolean = false) {
     val c = LocalVw.current
     val gap = with(LocalDensity.current) { 10.dp.toPx() }
     var room by remember { mutableStateOf(IntSize.Zero) }
@@ -68,9 +68,17 @@ private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap:
     val now by rememberUpdatedState(taken); val seen by rememberUpdatedState(area); val besideNow by rememberUpdatedState(beside)
     LaunchedEffect(room, own) {
         if (room == IntSize.Zero || own == IntSize.Zero) return@LaunchedEffect
+        val w = room.width.toFloat(); val h = room.height.toFloat(); val cw = own.width.toFloat(); val ch = own.height.toFloat()
+        var moved = 0L
         while (true) {
-            val p = creditPlace(room.width.toFloat(), room.height.toFloat(), own.width.toFloat(), own.height.toFloat(), gap, seen, now(), besideNow).let { IntOffset(it[0].toInt(), it[1].toInt()) }
-            if (p != at) at = p
+            val cards = now(); val t = android.os.SystemClock.uptimeMillis()
+            // (on the car's screen it has the road name to keep clear of as well, which comes and goes: it stays put for a minute while nothing covers it)
+            val stay = top && t - moved < 60_000L && at?.let { creditClear(it.x.toFloat(), it.y.toFloat(), cw, ch, w, h, gap, seen, cards) } == true
+            if (!stay) {
+                val p = creditPlace(w, h, cw, ch, gap, seen, cards, besideNow, top).let { IntOffset(it[0].toInt(), it[1].toInt()) }
+                if (p != at) at = p
+                moved = t
+            }
             kotlinx.coroutines.delay(500L)
         }
     }
@@ -82,14 +90,26 @@ private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap:
     }
 }
 
-/** The lowest place on a [w] x [h] screen, within [area], where [cw] x [ch] is clear of everything in [taken]; the bottom left corner when there is none. */
-internal fun creditPlace(w: Float, h: Float, cw: Float, ch: Float, gap: Float, area: FloatArray, taken: List<FloatArray>, beside: Boolean): FloatArray {
+private fun onScreen(taken: List<FloatArray>, w: Float, h: Float) =
+    taken.filter { it[2] - it[0] > 0.01f && it[3] - it[1] > 0.01f }.map { floatArrayOf(it[0] * w, it[1] * h, it[2] * w, it[3] * h) }
+
+private fun clearOf(cards: List<FloatArray>, x: Float, y: Float, cw: Float, ch: Float, gap: Float) =
+    cards.none { x < it[2] + gap / 2 && x + cw > it[0] - gap / 2 && y < it[3] + gap / 2 && y + ch > it[1] - gap / 2 }
+
+/** Whether the credit at [x], [y] is inside [area] and clear of everything in [taken]. */
+internal fun creditClear(x: Float, y: Float, cw: Float, ch: Float, w: Float, h: Float, gap: Float, area: FloatArray, taken: List<FloatArray>): Boolean =
+    x >= area[0] * w && y >= area[1] * h && x + cw <= area[2] * w && y + ch <= area[3] * h && clearOf(onScreen(taken, w, h), x, y, cw, ch, gap)
+
+/** The lowest place on a [w] x [h] screen, within [area], where [cw] x [ch] is clear of everything in [taken]; the bottom left corner when
+ * there is none. [top]: with no room along the bottom, along the top before the middle of the map. */
+internal fun creditPlace(w: Float, h: Float, cw: Float, ch: Float, gap: Float, area: FloatArray, taken: List<FloatArray>, beside: Boolean, top: Boolean = false): FloatArray {
     val l = area[0] * w + gap; val r = area[2] * w - gap - cw; val t = area[1] * h + gap; val b = area[3] * h - gap - ch
-    val cards = taken.filter { it[2] - it[0] > 0.01f && it[3] - it[1] > 0.01f }.map { floatArrayOf(it[0] * w, it[1] * h, it[2] * w, it[3] * h) }
+    val cards = onScreen(taken, w, h)
     val xs = listOf(l) + (if (beside) cards.map { it[2] + gap }.filter { it in l..r }.sorted() else emptyList()) + listOf(r)
     var y = b
     while (y >= t) {
-        for (x in xs) if (cards.none { x < it[2] + gap / 2 && x + cw > it[0] - gap / 2 && y < it[3] + gap / 2 && y + ch > it[1] - gap / 2 }) return floatArrayOf(x, y)
+        for (x in xs) if (clearOf(cards, x, y, cw, ch, gap)) return floatArrayOf(x, y)
+        if (top && y == b) for (x in xs) if (clearOf(cards, x, t, cw, ch, gap)) return floatArrayOf(x, t)
         y -= gap
     }
     return floatArrayOf(l, b)

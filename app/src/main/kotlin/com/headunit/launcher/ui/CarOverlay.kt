@@ -686,7 +686,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         androidx.compose.runtime.SideEffect { engine.map.setNameLine(if (!portrait && !round && colShown && guiding) hPx - with(dens) { bottom.toPx() } else Float.NaN) }
         // the map's credits (and HERE's): under the cards, and clear of them and of what Android Auto itself covers
         CarMapCredit(engine, floatArrayOf(vL / wPx, vT / hPx, (vL + vW) / wPx, (vT + vH) / hPx)) {
-            engine.map.covers.toList() + (0..2).map { i -> val p = engine.panelAt(i); floatArrayOf((vL + p[0] * vW) / wPx, (vT + p[1] * vH) / hPx, (vL + p[2] * vW) / wPx, (vT + p[3] * vH) / hPx) }
+            engine.map.covers.toList() + listOf(engine.map.nameBox()) + (0..2).map { i -> val p = engine.panelAt(i); floatArrayOf((vL + p[0] * vW) / wPx, (vT + p[1] * vH) / hPx, (vL + p[2] * vW) / wPx, (vT + p[3] * vH) / hPx) }
         }
 
         // the turn card, top left (as in the app)
@@ -1739,7 +1739,9 @@ private fun CarRoutePreview(engine: NavEngine) {
     val progress = remember { Animatable(0f) }
     val autoStart = engine.prefs.b(PreferenceKeys.AUTO_START_ROUTE, true)
     val countdownSeconds = engine.prefs.i(PreferenceKeys.AUTO_START_SECONDS, 10).coerceIn(3, 30)
-    LaunchedEffect(engine.active, engine.routes, autoStart, countdownSeconds, engine.voiceHold) {
+    // (setting the battery starts the countdown again, so the trip doesn't set off half way through)
+    var battTaps by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(engine.active, engine.routes, autoStart, countdownSeconds, engine.voiceHold, battTaps) {
         progress.snapTo(0f)
         if (!autoStart || engine.voiceHold) return@LaunchedEffect
         progress.animateTo(1f, tween(countdownSeconds * 1000, easing = LinearEasing))
@@ -1798,6 +1800,21 @@ private fun CarRoutePreview(engine: NavEngine) {
                 Box(Modifier.size(b).clip(carShape(b)).background(c.tile).carTap("cancel") { engine.endRoute() }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = c.text, modifier = Modifier.size(22.dp))
                 }
+            }
+            // electric: the battery now, as on the phone (5% a tap); the car's own level when it gives one (marcpapi-dotcom #948)
+            if (ev) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (low) 16.dp else 20.dp)).background(c.tile).padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                val own = com.headunit.launcher.CarData.soc
+                val pct = own ?: engine.prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80).coerceIn(5, 100)
+                val bs = if (low) 36.dp else 44.dp
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.EvStation, null, tint = c.accent, modifier = Modifier.size(20.dp))
+                Text(L.t("Battery now"), color = c.text, fontSize = 15.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp, end = 6.dp))
+                @Composable fun step(id: String, sign: String, d: Int) = Box(Modifier.size(bs).clip(carShape(bs)).background(c.surface).carTap(id) {
+                    engine.prefs.put(PreferenceKeys.EV_CHARGE_PCT, ((engine.prefs.i(PreferenceKeys.EV_CHARGE_PCT, 80).coerceIn(5, 100) + d) / 5 * 5).coerceIn(5, 100)); battTaps++; engine.refreshEvPlan() }, contentAlignment = Alignment.Center) {
+                    Text(sign, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                if (own == null) step("batt-less", "−", -5)
+                Text(if (own == null) "$pct%" else "$pct% · " + L.t("from car"), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 8.dp))
+                if (own == null) step("batt-more", "+", 5)
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // (above the routes: under them it was out of sight on a short screen)
