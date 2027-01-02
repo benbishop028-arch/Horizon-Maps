@@ -17,6 +17,22 @@ class SeePastTest {
         assertTrue(SeePast.hides(-10f, -5f, 10f, 5f, 30f, floatArrayOf(60f, -15f, 0f, -15f), 2, 0.0, 200.0, 200.0))
     }
 
+    @Test fun lookingARunAtATimeChangesNothing() {
+        val r = java.util.Random(7); var yes = 0
+        repeat(20_000) {
+            val n = r.nextInt(130); var x = r.nextFloat() * 200 - 100; var y = r.nextFloat() * 200 - 100
+            val at = FloatArray(2 * n) { i -> if (i % 2 == 0) { x += r.nextFloat() * 30 - 10; x } else { y += r.nextFloat() * 30 - 10; y } }
+            val a = r.nextDouble() * 6.28; val cx = r.nextDouble() * 800 - 300; val cy = r.nextDouble() * 800 - 300
+            val b = floatArrayOf(cx.toFloat(), cy.toFloat(), Math.cos(a).toFloat(), Math.sin(a).toFloat(), 5 + r.nextFloat() * 20, 3 + r.nextFloat() * 8, 4 + r.nextFloat() * 150)
+            val ex = r.nextDouble() * 800 - 400; val ey = r.nextDouble() * 800 - 400; val eh = 20 + r.nextDouble() * 400
+            val want = SeePast.hides(b, 0, at, n, ex, ey, eh); if (want) yes++
+            assertEquals(want, SeePast.hides(b, 0, at, n, SeePast.spans(at, n, FloatArray(0)), ex, ey, eh))
+            val w = b[4]; val h = b[5]; val spans = SeePast.spans(at, n, FloatArray(200))
+            assertEquals(SeePast.hides(b[0] - w, b[1] - h, b[0] + w, b[1] + h, b[6], at, n, ex, ey, eh), SeePast.hides(b[0] - w, b[1] - h, b[0] + w, b[1] + h, b[6], at, n, spans, ex, ey, eh))
+        }
+        assertTrue(yes in 1000..19_000)
+    }
+
     @Test fun boxFollowsTheLongestWall() {
         val c = Math.sqrt(0.5); val r = doubleArrayOf(-20.0, -5.0, 20.0, -5.0, 20.0, 5.0, -20.0, 5.0)
         val t = DoubleArray(8) { if (it % 2 == 0) 100 + (r[it] - r[it + 1]) * c else 50 + (r[it - 1] + r[it]) * c }
