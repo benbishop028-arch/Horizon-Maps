@@ -9,4 +9,5 @@ object PlusBilling {
     fun start(ctx: Context, prefs: Prefs) {}
     fun buy(activity: Activity, offer: Plus.Offer) {}
     fun refresh() {}
+    fun look(now: Boolean = false) {}
 }
