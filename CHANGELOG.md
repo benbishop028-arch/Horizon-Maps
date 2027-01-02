@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1563 — 2 Jan 2027
+
 ### New
 - Belgian Dutch voice: pick "Nederlands (België)" as the voice language in Settings › Language to hear directions in a Belgian voice, if your phone has one (thanks to Dixet, #900)
 - Fuel prices in Slovenia: live prices from the official goriva.si, with no key needed (thanks to em-pi-three, #912)
