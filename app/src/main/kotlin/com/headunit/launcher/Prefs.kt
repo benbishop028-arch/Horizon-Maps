@@ -850,7 +850,7 @@ fun Prefs.locatorSpec(): Pair<String, String> {
         "custom" -> loc to (s(PreferenceKeys.LOCATOR_IMAGE, "0") + "|" + (if (b(PreferenceKeys.LOCATOR_IMAGE_TURNS, true)) "1" else "0") + "|" + (if (b(PreferenceKeys.LOCATOR_IMAGE_CIRCLE, false)) "1" else "0") + "|" + (if (b(PreferenceKeys.LOCATOR_IMAGE_CLEAR, true)) "1" else "0"))
         "model" -> {
             // (your own model, but none saved: the arrow)
-            val shape = s(PreferenceKeys.MODEL_SHAPE, "arrow").let { if (it == "own" && s(PreferenceKeys.OWN_MODEL, "").isBlank()) "arrow" else it }
+            val shape = modelShape()
             val carLike = shape != "arrow"
             loc to (shape + "|" + s(if (carLike) PreferenceKeys.CAR_COLOUR else PreferenceKeys.ARROW_COLOUR, if (carLike) "#F4F5F7" else "#F2F2F6") +
                 "|" + (if (b(PreferenceKeys.MODEL_GLOW, true)) "1" else "0") +
@@ -860,6 +860,11 @@ fun Prefs.locatorSpec(): Pair<String, String> {
         "car" -> loc to s(PreferenceKeys.CAR_COLOUR, "#F4F5F7")
         else -> loc to s(PreferenceKeys.ARROW_COLOUR, "#F2F2F6")
     }
+}
+
+/** The real 3D model selected and allowed by the current subscription, without changing the saved choice. */
+internal fun Prefs.modelShape(): String = PlusModels.effectiveShape(s(PreferenceKeys.MODEL_SHAPE, "arrow")).let {
+    if (it == "own" && s(PreferenceKeys.OWN_MODEL, "").isBlank()) "arrow" else it
 }
 
 /** Android Auto: how much smaller the arrow goes on a small screen, 1 on a big one (#367). Set by CarNav when the screen size is known. */
@@ -881,15 +886,24 @@ internal fun Prefs.usualArrowPercent(): Int =
 
 internal fun arrowPercentOf(old: Int?, now: Int): Int = (old?.let { Math.round(it / ARROW_FULL) } ?: now).coerceIn(25, 200)
 
+/** Extra size for a selected, entitled Plus model; the normal slider still reads 100% at its reference size. */
+internal fun Prefs.plusModelScale(onCar: Boolean): Float =
+    if (locatorStyle() == "model") PlusModels.scale(s(PreferenceKeys.MODEL_SHAPE, "arrow"), onCar) else 1f
+
+internal fun arrowScaleOf(percent: Int, modelScale: Float = 1f): Float = percent / 100f * ARROW_FULL * modelScale
+
 /** The arrow's size as the map takes it. */
-fun Prefs.arrowScale(): Float = arrowPercent() / 100f * ARROW_FULL
+fun Prefs.arrowScale(): Float = arrowScaleOf(arrowPercent(), plusModelScale(onCar = false))
 
 /**
  * The arrow's size on the Android Auto map: the app's arrow size, normalised for the smaller car surface (so the main app's
  * default doesn't make an enormous arrow there), times the car screen's own "Navigation arrow size".
  */
-fun Prefs.carArrowScale(): Float =
-    carScreenFit * arrowScale() * 0.9f * (i(PreferenceKeys.CAR_ARROW_SIZE, 100).coerceIn(30, 180) / 100f)
+fun Prefs.carArrowScale(): Float = carArrowScaleOf(arrowPercent(), i(PreferenceKeys.CAR_ARROW_SIZE, 100), carScreenFit, plusModelScale(onCar = true))
+
+// Start from the unscaled user percentage, not the phone's model multiplier.
+internal fun carArrowScaleOf(percent: Int, carPercent: Int, fit: Float, modelScale: Float = 1f): Float =
+    fit * arrowScaleOf(percent, modelScale) * 0.9f * (carPercent.coerceIn(30, 180) / 100f)
 
 /** Settings › Performance › Map sharpness, in percent: how many of the screen's pixels the map is really drawn at (full on a strong device). */
 fun Prefs.mapSharpness(): Int = (s(PreferenceKeys.MAP_RESOLUTION, "").toIntOrNull() ?: if (DeviceClass.strong()) 100 else 80).coerceIn(50, 100)

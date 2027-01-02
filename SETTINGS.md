@@ -159,7 +159,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 **Your arrow**
 - **Locator**: *3D arrow*, *Car*, *Real 3D model*, *Flat arrow* (the lightest to draw) or *Your picture*.
 - **Arrow colour**, or **Car type** (saloon, hatchback, estate, SUV, pickup, van, sports, motorcycle) and **Car colour**. **Car size** sets how big the car or arrow is.
-- For the real 3D model: **Model shape** (arrow, car, or a **3D model file** of your own: a .glb, turned the right way round with **Turn**) and **Glow** (a soft blue glow, the model lit brightly).
+- For the real 3D model: **Model shape** (arrow, car, or a **3D model file** of your own: a .glb, turned the right way round with **Turn**; with Horizon Plus from Google Play also *Hippie Van*, *Dolphin*, *Saint Nicholas* or *Santa’s Sleigh*) and **Glow** (a soft blue glow, the model lit brightly).
 - For a picture: **Picture** (a PNG with a see-through background looks best; point its top the way you drive), **Turns with you**, **Remove white background**, **Round crop**.
 - **Headlight beam at night**: a soft cone of light on the road ahead after dark, while you're moving.
 
