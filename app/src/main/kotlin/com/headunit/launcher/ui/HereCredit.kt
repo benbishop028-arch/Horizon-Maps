@@ -23,6 +23,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -64,9 +67,16 @@ private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap:
     val gap = with(LocalDensity.current) { 10.dp.toPx() }
     var room by remember { mutableStateOf(IntSize.Zero) }
     var own by remember { mutableStateOf(IntSize.Zero) }
+    // (on the car's screen: in two lines where it only fits along the bottom like that; in one it went up to the top of the map)
+    val style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium))
+    val measurer = rememberTextMeasurer(); val pad = with(LocalDensity.current) { IntSize(16.dp.roundToPx(), 8.dp.roundToPx()) }
+    val two = remember(text) { text.replaceFirst(" · ", "\n") }
+    fun sizeOf(s: String) = measurer.measure(s, if (s == two) style.copy(lineHeight = 14.sp) else style).size.let { IntSize(it.width + pad.width, it.height + pad.height) }
+    val sizes = remember(text, style, pad) { if (top && two != text) listOf(sizeOf(text), sizeOf(two)) else emptyList() }
+    var split by remember(text) { mutableStateOf(false) }
     var at by remember { mutableStateOf<IntOffset?>(null) }
     val now by rememberUpdatedState(taken); val seen by rememberUpdatedState(area); val besideNow by rememberUpdatedState(beside)
-    LaunchedEffect(room, own) {
+    LaunchedEffect(room, own, sizes) {
         if (room == IntSize.Zero || own == IntSize.Zero) return@LaunchedEffect
         val w = room.width.toFloat(); val h = room.height.toFloat(); val cw = own.width.toFloat(); val ch = own.height.toFloat()
         var moved = 0L
@@ -75,6 +85,10 @@ private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap:
             // (on the car's screen it has the road name to keep clear of as well, which comes and goes: it stays put for a minute while nothing covers it)
             val stay = top && t - moved < 60_000L && at?.let { creditClear(it.x.toFloat(), it.y.toFloat(), cw, ch, w, h, gap, seen, cards) } == true
             if (!stay) {
+                // (one line along the bottom if it fits, else two there, else one wherever there is room)
+                val lines = if (sizes.isEmpty()) false else if (creditBottom(w, h, sizes[0].width.toFloat(), sizes[0].height.toFloat(), gap, seen, cards) != null) false
+                    else creditBottom(w, h, sizes[1].width.toFloat(), sizes[1].height.toFloat(), gap, seen, cards) != null
+                if (lines != split) { split = lines; at = null; break }   // (measured again the new way, then placed)
                 val p = creditPlace(w, h, cw, ch, gap, seen, cards, besideNow, top).let { IntOffset(it[0].toInt(), it[1].toInt()) }
                 if (p != at) at = p
                 moved = t
@@ -83,7 +97,7 @@ private fun FloatingCredit(text: String, beside: Boolean, area: FloatArray, tap:
         }
     }
     Box(Modifier.fillMaxSize().onSizeChanged { room = it }) {
-        Text(text, color = if (c.dark) Color(0xFFE6EAF2) else Color(0xFF2A2F36), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+        Text(if (split) two else text, color = if (c.dark) Color(0xFFE6EAF2) else Color(0xFF2A2F36), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = if (split) 2 else 1, lineHeight = if (split) 14.sp else TextUnit.Unspecified, softWrap = false,
             modifier = Modifier.offset { at ?: IntOffset.Zero }.alpha(if (at == null) 0f else 1f).onSizeChanged { own = it }.clip(RoundedCornerShape(6.dp))
                 .then(if (tap == null) Modifier else Modifier.clickable(onClick = tap))
                 .background(if (c.dark) Color(0xD112151C) else Color(0xE0FFFFFF)).padding(horizontal = 8.dp, vertical = 4.dp))
@@ -99,6 +113,12 @@ private fun clearOf(cards: List<FloatArray>, x: Float, y: Float, cw: Float, ch: 
 /** Whether the credit at [x], [y] is inside [area] and clear of everything in [taken]. */
 internal fun creditClear(x: Float, y: Float, cw: Float, ch: Float, w: Float, h: Float, gap: Float, area: FloatArray, taken: List<FloatArray>): Boolean =
     x >= area[0] * w && y >= area[1] * h && x + cw <= area[2] * w && y + ch <= area[3] * h && clearOf(onScreen(taken, w, h), x, y, cw, ch, gap)
+
+/** A place along the bottom of [area] clear of everything in [taken], as far left as it goes; null when there is none. */
+internal fun creditBottom(w: Float, h: Float, cw: Float, ch: Float, gap: Float, area: FloatArray, taken: List<FloatArray>): FloatArray? {
+    val l = area[0] * w + gap; val r = area[2] * w - gap - cw; val b = area[3] * h - gap - ch; val cards = onScreen(taken, w, h)
+    return (listOf(l) + cards.map { it[2] + gap }.filter { it in l..r }.sorted() + listOf(r)).firstOrNull { clearOf(cards, it, b, cw, ch, gap) }?.let { floatArrayOf(it, b) }
+}
 
 /** The lowest place on a [w] x [h] screen, within [area], where [cw] x [ch] is clear of everything in [taken]; the bottom left corner when
  * there is none. [top]: with no room along the bottom, along the top before the middle of the map. */

@@ -292,6 +292,14 @@ class HereTrafficTest {
         assertEquals(listOf(310f, 10f), at(trip, turn, name, floatArrayOf(0.85f, 0.7f, 1f, 1f)))
     }
 
+    /** As on a real car screen: with the traffic's maker added it no longer fitted between the trip card and the road name, but does in two lines. */
+    @Test fun `the car's credit in two lines along the bottom`() {
+        val whole = floatArrayOf(0f, 0f, 1f, 1f)
+        val cards = listOf(floatArrayOf(0.03f, 0.7f, 0.4f, 0.93f), floatArrayOf(0.64f, 0.89f, 0.69f, 0.93f), floatArrayOf(0.81f, 0.84f, 0.92f, 0.92f))
+        fun low(w: Float, h: Float) = com.headunit.launcher.ui.creditBottom(1853f, 890f, w, h, 15f, whole, cards)
+        assertEquals(null, low(497f, 54f)); val p = low(330f, 75f)!!; assertEquals(1853f * 0.4f + 15f, p[0], 0.5f); assertEquals(890f - 15f - 75f, p[1], 0.5f)
+    }
+
     private val codes = ("nl de fr es esar esmx it pt ptbr pl th ja id bg sl ro eu zh zhhk zhs el cs fi sk da hr bs sr ms hu tr ar he ur sv kn mr nb ru uk vi ml ta te ko ca mk sq").split(" ")
     @Test fun `its words are in every language`() {
         for (c in codes) { val r = I18nHere.rows(c); assertEquals(c, 8, r.size); assertTrue(c, r.all { it.second.isNotBlank() && it.second != it.first }) }
