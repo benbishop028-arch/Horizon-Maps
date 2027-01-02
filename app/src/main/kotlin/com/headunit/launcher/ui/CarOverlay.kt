@@ -627,6 +627,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         var farSpeedW by remember { mutableStateOf(0) }
         var turnH by remember { mutableStateOf(0) }
         var speedHPx by remember { mutableStateOf(0) }
+        var speedOnlyH by remember { mutableStateOf(0) }
         var turnW by remember { mutableStateOf(0) }
         // the turn card and what's under it, without the lane picture, and the cards along the bottom on the same side: the lane
         // picture gets the room left between them
@@ -1224,7 +1225,10 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     Box(Modifier.align(Alignment.TopEnd).padding(end = if (splitView) freeR + 6.dp else cornerGap,
                         top = if (splitView) with(dens) { com.headunit.launcher.ScreenFit.cardsTop((a?.top ?: 0).toFloat(), aaPx, false).toDp() } + 6.dp else cornerGap).onGloballyPositioned { cover(6, it.boundsInRoot()) }) {
                         CoverGone(engine, 6)
-                        OwnReport(actions, (if (tile) 44.dp else 52.dp) * buttonScale)
+                        val sz = (if (tile) 44.dp else 52.dp) * buttonScale
+                        // (the sound under it while there's a route, where that leaves the speed below it room, em-pi-three #940)
+                        val soundFits = this@BoxWithConstraints.maxHeight - ownTop - sz * 2 - 8.dp - (if (carSpeedLeft || speedUnderTurn) bottom else speedBottom + with(dens) { speedHPx.toDp() }) > 12.dp
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OwnReport(actions, sz); if (guiding && soundBtn && soundFits) OwnSound(engine, sz) }
                     }
                 // (in the top corner it makes way for Android Auto's buttons, and for the routes box, which opens there)
                 if (!carSpeedLeft && !speedUnderTurn && !(speedCorner && !mir && (stripShown || engine.altListOpen))) BoxWithConstraints(speedMod.onSizeChanged { speedHPx = it.height }.onGloballyPositioned { cover(4, it.boundsInRoot()) }.onSizeChanged { val up = speedTopRight || speedCorner; speedW = if (up) 0 else it.width; farSpeedH = if (up) 0 else it.height; farSpeedW = it.width }) {
@@ -1236,8 +1240,12 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                     CompositionLocalProvider(LocalDensity provides Density(dens.density * fittedScale, dens.fontScale), LocalSpeedAtTop provides (speedCorner || speedTopRight),
                         LocalSpeedRoom provides SpeedRoom(limitsOnTop, { if (!lying) speedUpW = it }, { limitsW = it }),
                         // (Horizon: squeezed above the trip card, it lies down, so it keeps off the turn card)
-                        LocalDockSpeed provides (if (lying) 2 else 0)) { ImmSpeed(engine) }
-                    if (speedCorner && ownReport && engine.simMode == 0 && !CarReportCard.open) OwnReport(actions, (if (tile) 44.dp else 52.dp) * buttonScale)
+                        LocalDockSpeed provides (if (lying) 2 else 0)) { Box(Modifier.onSizeChanged { speedOnlyH = it.height }) { ImmSpeed(engine) } }
+                    if (speedCorner && ownReport && engine.simMode == 0 && !CarReportCard.open) {
+                        val sz = (if (tile) 44.dp else 52.dp) * buttonScale
+                        OwnReport(actions, sz)
+                        if (guiding && soundBtn && this@BoxWithConstraints.maxHeight > with(dens) { speedOnlyH.toDp() } + sz * 2 + 28.dp) OwnSound(engine, sz)
+                    }
                     }
                 }
             }
@@ -1702,6 +1710,15 @@ private fun OwnReport(actions: CarActions, size: Dp) {
 private val DockAmberBtn = Color(0xFFF08C00)
 
 private fun NavEngine.soundIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (prefs.i(PreferenceKeys.SOUND_MODE, if (prefs.b(PreferenceKeys.VOICE, true)) 0 else 2).coerceIn(0, 3)) {
+/** And the sound, under it during a route: each tap goes on to the next ([NavEngine.cycleSound], #940). */
+@Composable
+private fun OwnSound(engine: NavEngine, size: Dp) {
+    val c = LocalVw.current
+    Box(Modifier.size(size).panel(6.dp, androidx.compose.foundation.shape.CircleShape, c.surface).carTap("own-sound") { engine.cycleSound() }, contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Icon(engine.soundIcon(), null, tint = c.text, modifier = Modifier.size(size * 0.48f))
+    }
+}
+
     0 -> androidx.compose.material.icons.Icons.Rounded.VolumeUp
     1 -> androidx.compose.material.icons.Icons.Rounded.NotificationsActive
     3 -> androidx.compose.material.icons.Icons.Rounded.MusicNote
