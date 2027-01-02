@@ -14,6 +14,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Malaysia's fuel prices: RON95, RON97 and diesel, updated each week, on a fuel station's card and when you stop at one. Diesel in Sabah and Sarawak has its own price (thanks to ZarulOfficial, #926)
 - Motorcycle: a third kind of vehicle beside Car and Lorry (Settings › Routes & vehicle), with a 3D motorcycle as your arrow on the map. Routes are the same as a car's, and it can be one of your saved vehicles (thanks to David, by email)
 - Battery level on Android Auto: with an electric car, set how full the battery is now while choosing a route, as on the phone (thanks to marcpapi-dotcom, #948)
+- Eco routes: you now get one eco route, marked with a green leaf, beside the fastest ones instead of eco routes only. It comes first, except for an electric car when it saves too little battery for the extra time. Off unless you turn it on in Settings › Routes (thanks to notz, #797)
+- Electric cars: every route you can choose shows how much battery it takes and what you'd arrive with, and other routes offered while you drive say how much more or less they take (thanks to notz, #797)
 
 ### Improved
 - Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)
@@ -21,6 +23,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto cards line up: the turn card starts level with the Report button, and the road name ends level with the trip card and your speed, whatever the size of your arrow or 3D model (thanks to mronion212, #935 and #899)
 - Recent places as you search: tap "Where to?" on a phone held upright and Home, Work and your last places are listed straight away, making way for results as you type (thanks to em-pi-three, #942)
 - Places far away load sooner: when you open a place from search, its 3D buildings, trees and other drivers' reports come first. They used to wait behind everywhere the map flew over on the way, which could take about a minute
+- Your own 3D model: its pictures and lettering stay sharp instead of going blurry (thanks to mronion212, #933)
 
 ### Fixed
 - Android Auto: the map's credit no longer covers the name of the road you're on (thanks to woutervandenbroek12-bit, #949)
@@ -32,6 +35,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Search as a button: tapping it shows your recent places first, and the keyboard waits until you tap the search bar. Closing the keyboard no longer closes everything (thanks to Jacko98-98, #944, and mariogrc on Reddit)
 - Fuel prices in Spain: when the ministry's usual address is out of order, the app tries its other one (thanks to Zriel88, #931)
 - Route line on the street: the blue line follows the streets as the map draws them, instead of running beside them or through houses where the two maps don't match. Where the app can't be sure which street it is, the line stays as it was. You can turn it off with "Line on the street" in Settings (thanks to CroniX-Business and ZarulOfficial, #783)
+- Electric cars on small head units: the Start button is no longer cut off when you choose a route
 
 ## 1.0.1563 — 2 Jan 2027
 
@@ -44,7 +48,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Switch vehicle by the car's Bluetooth: link a saved vehicle to a car once, and the app switches to it when your phone connects, with an Undo button. Never in the middle of a route (Settings › Routes & vehicle › Your vehicles) (thanks to SirColeslaw, #909)
 
 ### Improved
-- Custom 3D models: supported embedded pictures keep their details on the map rather than being reduced to flat colours (thanks to mronion212, #933)
 - Motorway exits announced sooner: at motorway speed the exit is now first called out 2 miles (3 km) ahead, then your lane at about a mile (thanks to shoman94, #835)
 - Saved vehicles remember more: each one now keeps its own fuel or electric settings, battery, and arrow or 3D model, as well as its size. Choose each vehicle once and set it up to start (thanks to SirColeslaw and desko1973, #909, #901)
 - Tram stops: they have their own teal icon on the map, so they no longer look like train stations (thanks to em-pi-three, #911)
@@ -52,9 +55,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto map credit: the blue "i" under the trip card is gone. The map makers' names are in small text instead, where nothing covers them (thanks to mronion212, #918)
 - Orange Report button on Android Auto: once Android Auto's own buttons fade, Report is the same orange as on the phone, on wide touch screens. In Android Auto's own row it's still black or white, as Android Auto decides that (thanks to joebGer19 and bug67, #916, #907)
 - Fuel brands from a list: tick the ones you want instead of typing them, or search for and add another (Settings › Fuel & charging › Fuel brands) (thanks to mronion212, #880)
-- Eco routes (Settings › Routes, off unless you turn it on): you now get one eco route next to the real fastest ones, instead of three eco routes. It comes first, so it's the one that starts by itself. For an electric car it says how much less battery it takes than the fastest, and only comes first when that's worth the extra time: up to 2 minutes for each percent saved (when it saves none, it isn't offered and the fastest is marked Eco too). A green leaf marks it everywhere: on the route choice, and on the routes offered while you drive, on the phone, head units and Android Auto. It is planned with your electric car's own battery use, and kept when you miss a turn, and on the other screen when you use Android Auto
-- Electric cars: every route on the route choice now shows how much battery it takes and what you'd arrive with, on the phone, head units and Android Auto. Orange when that's less than you want to keep, red when you'd need to charge
-- Electric cars: other routes and faster routes offered while you drive now also say how much more or less battery they take (with a TomTom key)
 
 ### Fixed
 - Avoiding clean air zones on long trips: the route kept out of only some of them, so it could still go through one, with the warning saying so. TomTom now keeps out of them itself, and if its route still goes into one, the app asks once more for a way round it (thanks to jhahvhi, #914)

@@ -326,7 +326,9 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     val mode = engine.tripMode
     val driving = mode == "drive"
     // (a phone held sideways has no height to spare: there the start is a button beside Leave)
-    val fromLine = c.dock && conf.screenHeightDp >= 480
+    // (nor has a small head unit with an electric car: the battery's row above pushed the Start button off the bottom)
+    val battRow = sideways && driving && engine.prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV"
+    val fromLine = c.dock && conf.screenHeightDp >= if (battRow) 540 else 480
     val destPart: @Composable (Modifier) -> Unit = { m ->
         if (fromLine) Row(m, verticalAlignment = Alignment.CenterVertically) {
             // from a ring down a dotted line to a red square
@@ -545,7 +547,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
     }
     // upright: the routes as rows, one under another, the chosen one outlined
     val routeRows: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().heightIn(max = (conf.screenHeightDp * 0.34f).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = (conf.screenHeightDp * 0.34f - if (battRow && conf.screenHeightDp < 540) 32f else 0f).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (i in shown) Column(Modifier.fillMaxWidth().inset(if (c.dock) 20.dp else 16.dp, if (i == engine.active) c.accent else null)
                 .then(if (c.dock && i == engine.active) Modifier.border(2.dp, c.accent, RoundedCornerShape(20.dp)) else Modifier)
                 .clickable { engine.selectRoute(i) }.padding(horizontal = 14.dp, vertical = 7.dp)) { routeBody(i, true) }
