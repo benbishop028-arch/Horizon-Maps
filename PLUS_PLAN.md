@@ -79,7 +79,7 @@ Not chosen: phone and head unit in sync, best time to leave, mileage report.
 - [ ] Don't switch the 2016 satellite address for a newer year: the licence is different.
 - [x] In the Play version, the weather comes from MET Norway, through our server with a cache. The GitHub version keeps Open-Meteo. The chance of rain is
       only given for some countries.
-- [ ] Fuel prices in Portugal: check that the government's price service (DGEG) may be used in a paid app. One source says its prices can't be reused commercially
+- [ ] (Left out of the Play version since January 2027 until this is known: `EuFuel.portugalOk`.) Fuel prices in Portugal: check that the government's price service (DGEG) may be used in a paid app. One source says its prices can't be reused commercially
 - [ ] The rain radar goes from the Play version by itself once Plus is switched on (`Weather.radar`). A replacement: EUMETNET's OPERA radar (Europe, CC BY 4.0) may do; how to get
       access isn't clear yet. Rain on the map comes from the weather, so it isn't affected.
 - [x] Hill heights for electric cars come from free elevation tiles on Amazon Open Data instead (notz, #715).
