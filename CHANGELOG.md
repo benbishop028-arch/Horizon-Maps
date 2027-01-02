@@ -12,6 +12,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Sound button during a route on Android Auto: under Report, each tap goes to sound on, alerts only or muted. Settings › Android Auto › Sound button on the map turns it off (thanks to em-pi-three, #940)
 - Prices at a fuel stop: pull up at a fuel station on your trip and its card shows what each fuel costs there, until you drive off or close it. Only where the app knows the prices (thanks to ZarulOfficial, #928 and #927)
 - Malaysia's fuel prices: RON95, RON97 and diesel, updated each week, on a fuel station's card and when you stop at one. Diesel in Sabah and Sarawak has its own price (thanks to ZarulOfficial, #926)
+- Motorcycle: a third kind of vehicle beside Car and Lorry (Settings › Routes & vehicle), with a 3D motorcycle as your arrow on the map. Routes are the same as a car's, and it can be one of your saved vehicles (thanks to David, by email)
 
 ### Improved
 - Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)

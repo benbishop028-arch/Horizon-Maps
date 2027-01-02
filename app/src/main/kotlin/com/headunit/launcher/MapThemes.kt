@@ -36,7 +36,7 @@ object MapThemes {
     /** The themes to choose from, in order. */
     val ids = listOf("horizon", "twilight", "ember", "mono", "contrast", "gold", "synth", "blueprint", "blossom", "carbon", "aurora", "car", "custom")
     /** The cars to choose from, in order. */
-    val cars = listOf("saloon", "hatch", "estate", "suv", "pickup", "van", "sports", "supercar", "roadster", "city", "offroad", "camper", "taxi", "lorry", "racer")
+    val cars = listOf("saloon", "hatch", "estate", "suv", "pickup", "van", "sports", "supercar", "roadster", "city", "offroad", "camper", "taxi", "lorry", "racer", "moto")
     /** The newer cars: drawn from their 3D files wherever they show (the older ones also have a simpler flat-sided shape). */
     val newCars = cars.drop(7).toSet()
 
@@ -44,8 +44,8 @@ object MapThemes {
     private val gone = mapOf("mapbox" to "horizon", "moonlight" to "horizon", "faded" to "horizon", "grey" to "mono", "arctic" to "horizon", "pastel" to "horizon",
         "neon" to "twilight", "forest" to "horizon", "sepia" to "ember")
 
-    /** Only on Google Play, with Plus ([Plus.looks]). */
-    fun needsPlus(id: String) = id in looks || id in newCars
+    /** Only on Google Play, with Plus ([Plus.looks]). (The motorcycle is free: it comes with the vehicle of that name.) */
+    fun needsPlus(id: String) = id in looks || (id in newCars && id != "moto")
 
     /** The choices to show: the extra ones too where Plus can be bought (with a Plus tag until it is). */
     fun offered(ids: List<String>, plus: Boolean = Plus.offered): List<String> = if (plus) ids else ids.filter { !needsPlus(it) }

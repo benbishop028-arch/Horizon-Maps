@@ -294,7 +294,7 @@ private fun WelcomeStep(prefs: Prefs, engine: NavEngine) {
 @Composable
 private fun DrivingStep(prefs: Prefs) {
     SetupGroup {
-        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "lorry" to L.t("Lorry")), if (com.headunit.launcher.Vehicle.lorry) "lorry" else "car") { prefs.put(PreferenceKeys.VEHICLE, it) }
+        SChoice(L.t("Vehicle"), vehicleKinds(), com.headunit.launcher.Vehicle.kind(prefs)) { com.headunit.launcher.Vehicle.choose(prefs, it) }
         SChoice(L.t("Your fuel"), listOf("E10" to L.t("Unleaded"), "E5" to L.t("Super"), "B7" to L.t("Diesel"), "E85" to L.t("Bioethanol (E85)"), "LPG" to L.t("LPG (Autogas)"), "EV" to L.t("Electric")),
             prefs.s(PreferenceKeys.FUEL_TYPE, "E10")) { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
     }

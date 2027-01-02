@@ -389,7 +389,7 @@ internal fun BoxScope.RoutePreview(engine: NavEngine) {
             // which of your saved vehicles the route is for, once there are two or more (#876)
             if (driving) com.headunit.launcher.Garage.all(engine.prefs).takeIf { it.size > 1 }?.let { l ->
                 val now = com.headunit.launcher.Garage.inUse(engine.prefs)
-                l.firstOrNull { it.id == now }?.let { v -> PanelChip(vehicleIcon(v.lorry), v.name, openPart == "vehicle") { openPart = if (openPart == "vehicle") "" else "vehicle" } }
+                l.firstOrNull { it.id == now }?.let { v -> PanelChip(vehicleIcon(v.kind), v.name, openPart == "vehicle") { openPart = if (openPart == "vehicle") "" else "vehicle" } }
             }
             PanelChip(Icons.Rounded.Schedule, L.t("Leave") + " · " + leaveNow, openPart == "leave") {
                 openPart = if (openPart == "leave") "" else "leave"

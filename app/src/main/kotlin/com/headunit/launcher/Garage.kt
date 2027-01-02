@@ -10,7 +10,8 @@ import org.json.JSONObject
  */
 internal object Garage {
     class Saved(val id: String, val name: String, val set: Map<String, String>) {
-        val lorry: Boolean get() = set[PreferenceKeys.VEHICLE] == "lorry"
+        val lorry: Boolean get() = kind == "lorry"
+        val kind: String get() = set[PreferenceKeys.VEHICLE] ?: "car"
         val full: Boolean get() = FULL in set
         val bt: String get() = set[BT].orEmpty()
         val btName: String get() = set[BT_NAME].orEmpty()
@@ -25,7 +26,7 @@ internal object Garage {
      */
     val MORE = listOf(PreferenceKeys.FUEL_TYPE, PreferenceKeys.FUELMPG, PreferenceKeys.EVMPK, PreferenceKeys.EV_BATTERY_KWH, PreferenceKeys.EV_CHARGE_PCT, PreferenceKeys.EV_MIN_ARRIVE,
         PreferenceKeys.EV_MIN_KW, PreferenceKeys.EV_SAMPLES, PreferenceKeys.EV_SHOW_FUEL, PreferenceKeys.POI_FUEL, PreferenceKeys.POI_EV,
-        PreferenceKeys.LOCATOR, PreferenceKeys.MODEL_SHAPE, PreferenceKeys.CAR_MODEL, PreferenceKeys.CAR_COLOUR, PreferenceKeys.ARROW_COLOUR, PreferenceKeys.OWN_MODEL, PreferenceKeys.OWN_MODEL_SIZE, PreferenceKeys.MODEL_TURN)
+        PreferenceKeys.LOCATOR, PreferenceKeys.MODEL_SHAPE, PreferenceKeys.CAR_MODEL, PreferenceKeys.CAR_COLOUR, PreferenceKeys.ARROW_COLOUR, PreferenceKeys.OWN_MODEL, PreferenceKeys.OWN_MODEL_SIZE, PreferenceKeys.MODEL_TURN, PreferenceKeys.VEHICLE_LOOK)
     /** In a saved vehicle: it has [MORE] too, so one that's missing was never set. */
     private const val FULL = "full"
     /** And the car's Bluetooth it's linked to ([CarBluetooth]): its address, and the name it's shown by. Not one of the settings. */
@@ -72,13 +73,14 @@ internal object Garage {
     }
 
     /** Adds one and switches to it; it starts with the sizes of the one in use. [first]: what the vehicle you already had is called. */
-    fun add(prefs: Prefs, name: String, lorry: Boolean, first: String) {
+    fun add(prefs: Prefs, name: String, kind: String, first: String) {
         var l = all(prefs)
         if (l.size >= MOST) return
         if (l.isEmpty()) { l = listOf(Saved("1", first, live(prefs))); prefs.put(PreferenceKeys.VEHICLE_IN_USE, "1") }
-        val v = Saved(((l.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0) + 1).toString(), name, live(prefs) + (PreferenceKeys.VEHICLE to if (lorry) "lorry" else "car"))
+        val v = Saved(((l.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0) + 1).toString(), name, live(prefs))
         prefs.put(PreferenceKeys.VEHICLES, write(l + v))
         bringOut(prefs, v)
+        Vehicle.choose(prefs, kind); Vehicle.load(prefs)
     }
 
     /** Vehicle [id] linked to the Bluetooth device [address], and no other with it; blank takes the link away. */

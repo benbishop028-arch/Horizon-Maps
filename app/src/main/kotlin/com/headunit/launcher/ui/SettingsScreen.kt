@@ -828,8 +828,8 @@ private fun RoutesSection(prefs: Prefs, engine: NavEngine) {
 private fun VehicleGroup(prefs: Prefs, imperial: Boolean) {
     val lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
     SGroup(L.t("Vehicle"), footer = if (lorry) L.t("Used by TomTom and offline routes. Limits come from the map data, so some may be missing: always follow the road signs.") else null) {
-        SChoice(L.t("Vehicle"), listOf("car" to L.t("Car"), "lorry" to L.t("Lorry")), if (lorry) "lorry" else "car",
-            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else null) { prefs.put(PreferenceKeys.VEHICLE, it) }
+        SChoice(L.t("Vehicle"), vehicleKinds(), Vehicle.kind(prefs),
+            if (lorry) L.t("Routes avoid low bridges, weight limits and lorry bans for your size") else if (Vehicle.kind(prefs) == "moto") L.t("The same routes as a car, with a motorcycle as your arrow on the map") else null) { Vehicle.choose(prefs, it) }
         // your top speed for arrival times (vans, lorries, towing), in the units you drive in (GitHub #134)
         run {
             val c = LocalVw.current
@@ -1797,7 +1797,7 @@ private fun AndroidAutoSection(prefs: Prefs) {
             prefs.s(PreferenceKeys.CAR_MAPUI_HIDE, "0"), L.t("Comes back when you touch the screen"), def = "0") { prefs.put(PreferenceKeys.CAR_MAPUI_HIDE, it) }
         SToggle(prefs, L.t("Keep the Report button showing"), PreferenceKeys.CAR_REPORT_KEEP, true, L.t("On Android Auto, Report stays up when the other buttons fade. Needs a recent version of Android Auto"))
         SToggle(prefs, L.t("Close the app when Android Auto disconnects"), PreferenceKeys.CAR_CLOSE_ON_UNPLUG, false, L.t("When the phone disconnects from the car, by cable or wireless, Horizon Nav on the phone closes too and any trip on the phone ends"))
-        SToggle(prefs, L.t("Sound button on the map"), PreferenceKeys.CAR_SOUND_BTN, true, if (com.headunit.launcher.BuildConfig.STORE == "play") null else L.t("Sound on, alerts only or muted, with one tap. During a route it's under Report, on a wide touch screen once Android Auto's own buttons have faded"))
+        SToggle(prefs, L.t("Sound button on the map"), PreferenceKeys.CAR_SOUND_BTN, true, if (com.headunit.launcher.BuildConfig.STORE == "play") null else L.t("Sound on, alerts only or muted, with one tap. During a route it's under Report"))
     }
     // Voice search from the car screen's microphone button listens through the app, which needs the microphone allowed. Android
     // only lets an app ask from its own screen (asking from the car screen is refused on newer Android), so it's asked here
@@ -2337,7 +2337,7 @@ private fun CarPicker(prefs: Prefs, engine: com.headunit.launcher.NavEngine) {
     var plusAsk by remember { mutableStateOf(false) }
     if (plusAsk) PlusDialog { plusAsk = false }
     val names = mapOf("saloon" to L.t("Saloon"), "hatch" to L.t("Hatchback"), "estate" to L.t("Estate"), "suv" to L.t("SUV"), "pickup" to L.t("Pickup"), "van" to L.t("Van"), "sports" to L.t("Sports"),
-        "supercar" to L.t("Supercar"), "roadster" to L.t("Convertible"), "city" to L.t("City car"), "offroad" to L.t("Off-roader"), "camper" to L.t("Camper van"), "taxi" to L.t("Taxi"), "lorry" to L.t("Lorry"), "racer" to L.t("Racing car"))
+        "supercar" to L.t("Supercar"), "roadster" to L.t("Convertible"), "city" to L.t("City car"), "offroad" to L.t("Off-roader"), "camper" to L.t("Camper van"), "taxi" to L.t("Taxi"), "lorry" to L.t("Lorry"), "moto" to L.t("Motorcycle"), "racer" to L.t("Racing car"))
     val pics = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
     LaunchedEffect(colour) {
         for (id in listOf(cur) + (com.headunit.launcher.MapThemes.offered(com.headunit.launcher.MapThemes.cars) - cur)) {

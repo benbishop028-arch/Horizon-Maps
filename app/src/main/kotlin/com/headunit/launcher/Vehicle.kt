@@ -33,6 +33,26 @@ object Vehicle {
     val TOP_MPH = listOf(0, 40, 45, 50, 52, 55, 56, 60, 62, 65, 70)
     val TOP_KMH = listOf(0, 60, 70, 80, 90, 100, 110, 120)
 
+    /** "car", "moto" or "lorry", as it's set now. */
+    fun kind(prefs: Prefs): String = prefs.s(PreferenceKeys.VEHICLE, "car").let { if (it == "moto" || it == "lorry") it else "car" }
+
+    private val LOOK = listOf(PreferenceKeys.LOCATOR, PreferenceKeys.MODEL_SHAPE, PreferenceKeys.CAR_MODEL)
+    /** Changes the kind of vehicle. A motorcycle (asked for from Peru) also becomes your arrow on the map; anything else brings back the one from before. */
+    fun choose(prefs: Prefs, kind: String) {
+        val was = kind(prefs)
+        prefs.put(PreferenceKeys.VEHICLE, kind)
+        if (kind == was) return
+        if (kind == "moto") {
+            prefs.put(PreferenceKeys.VEHICLE_LOOK, LOOK.joinToString("|") { prefs.s(it, "") })
+            if (prefs.locatorStyle() == "model") prefs.put(PreferenceKeys.MODEL_SHAPE, "car") else prefs.put(PreferenceKeys.LOCATOR, "car")
+            prefs.put(PreferenceKeys.CAR_MODEL, "moto")
+        } else if (was == "moto" && prefs.s(PreferenceKeys.CAR_MODEL, "") == "moto") {
+            val old = prefs.s(PreferenceKeys.VEHICLE_LOOK, "").split('|')
+            for ((i, k) in LOOK.withIndex()) { val v = old.getOrElse(i) { "" }; if (v.isBlank()) prefs.remove(k) else prefs.put(k, v) }
+            prefs.remove(PreferenceKeys.VEHICLE_LOOK)
+        }
+    }
+
     fun load(prefs: Prefs) {
         lorry = prefs.s(PreferenceKeys.VEHICLE, "car") == "lorry"
         heightCm = prefs.i(PreferenceKeys.LORRY_HEIGHT, 400).coerceIn(150, 600)

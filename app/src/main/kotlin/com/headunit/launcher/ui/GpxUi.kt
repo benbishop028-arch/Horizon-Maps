@@ -199,7 +199,7 @@ private fun FuelStopCard(engine: NavEngine, s: com.headunit.launcher.StopPause, 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Rounded.LocalGasStation, null, tint = Color(0xFFEA4335), modifier = Modifier.size(if (tight) 30.dp else 34.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.name, color = c.text, fontSize = if (tight) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.name, color = c.text, fontSize = if (tight) 18.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(L.t("You're here"), color = c.sub, fontSize = if (tight) 15.sp else 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val shut: () -> Unit = { engine.carryOn() }
