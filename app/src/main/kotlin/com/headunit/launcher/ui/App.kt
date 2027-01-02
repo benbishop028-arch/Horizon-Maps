@@ -54,6 +54,8 @@ import com.headunit.launcher.NavEngine
 import com.headunit.launcher.Prefs
 import com.headunit.launcher.PreferenceKeys
 import com.headunit.launcher.arrowPercent
+import com.headunit.launcher.arrowScaleOf
+import com.headunit.launcher.plusModelScale
 import com.headunit.launcher.usualArrowPercent
 import com.headunit.launcher.mapSource
 import com.headunit.launcher.mapWeather
@@ -275,7 +277,8 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         if (oldArrow.isNotBlank()) prefs.put(PreferenceKeys.ARROW_PERCENT, "")
         if (oldMainArrow != 100) prefs.put(PreferenceKeys.MAIN_ARROW_SIZE, 100)
     }
-    LaunchedEffect(arrowPct) { map.setArrowScale(arrowPct / 100f * com.headunit.launcher.ARROW_FULL) }
+    val locatorScale = arrowScaleOf(arrowPct, prefs.plusModelScale(onCar = false))
+    LaunchedEffect(locatorScale) { map.setArrowScale(locatorScale) }
     val carModel = com.headunit.launcher.MapThemes.car(prefs)
     LaunchedEffect(carModel) { map.setCarModel(carModel) }
     val trafficGreen = prefs.b(PreferenceKeys.TRAFFIC_GREEN, false)
