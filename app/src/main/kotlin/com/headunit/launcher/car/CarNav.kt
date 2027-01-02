@@ -1095,7 +1095,7 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
         } else if (guiding) {
             // only four fit: Settings stays while navigating (2D / 3D is the first row in it)
             // the demo drive (for trying it out parked; only with Demo switched on in Settings, as in the app): starts it, speeds it
-            // up, stops it. It has Report's place while it's on
+            // up, stops it
             // While the demo plays (four buttons only): End demo in Stop's place, its speed (1x / 2x / 4x, tap to change) and
             // Skip turn in sound's and Report's, and Settings
             if (e != null && e.simMode != 0) {
@@ -1108,13 +1108,16 @@ class MapScreen(carContext: CarContext, private val holder: CarHolder) : Screen(
                     // round buttons here instead, which Android Auto folds away with its others (only four fit, so the sound
                     // button gives way: Voice guidance is the first thing in the settings)
                     strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_overview)).setOnClickListener { e?.overview() }.build())
-                    strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_altroute)).setOnClickListener { e?.findAlternatives() }.build())
-                    strip.addAction(if (demoOn) Action.Builder().setTitle(L.t("Demo")).setOnClickListener { e?.cycleSim(); invalidate() }.build() else reportAction())
+                    // (with the demo drive switched on, Demo takes the place of other ways to go, never Report's)
+                    strip.addAction(if (demoOn) Action.Builder().setTitle(L.t("Demo")).setOnClickListener { e?.cycleSim(); invalidate() }.build()
+                        else Action.Builder().setIcon(icon(R.drawable.ic_car_altroute)).setOnClickListener { e?.findAlternatives() }.build())
+                    strip.addAction(reportAction())
                 } else {
                     strip.addAction(Action.Builder().setTitle(L.t("Stop")).setOnClickListener { e?.endRoute(); invalidate() }.build())
                     if (demoOn) strip.addAction(Action.Builder().setTitle(L.t("Demo")).setOnClickListener { e?.cycleSim(); invalidate() }.build())
-                    strip.addAction(sound)
-                    if (!demoOn) strip.addAction(reportAction())
+                    // (only four fit: the sound is in the settings too)
+                    if (!demoOn) strip.addAction(sound)
+                    strip.addAction(reportAction())
                 }
             }
             strip.addAction(Action.Builder().setIcon(icon(R.drawable.ic_car_settings)).setOnClickListener { openSettings() }.build())
