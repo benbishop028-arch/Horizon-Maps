@@ -51,12 +51,12 @@ internal fun HereCredit(engine: NavEngine, beside: Boolean, area: FloatArray = f
     FloatingCredit(HereTraffic.CREDIT, beside, area, { openLink(ctx, HereTraffic.TERMS) }, taken)
 }
 
-/** How long the car screen's credit shows: OpenStreetMap asks for at least five seconds. */
-private const val CREDIT_MS = 10_000L
+/** How long the car screen's credit shows: the five seconds OpenStreetMap asks for, after the moment it takes to fade in. */
+private const val CREDIT_MS = 5_500L
 
 /**
  * Who made the car screen's map, in words instead of the map library's round "i", which can't be tapped there (mronion212 #918). Along the
- * bottom for ten seconds when the map comes up, and again when something by another maker is added (the traffic, the satellite photos); then it
+ * bottom for five seconds when the map comes up, and again when something by another maker is added (the traffic, the satellite photos); then it
  * fades, as OpenStreetMap's guidelines allow, and Settings > Data and credits has them all. Nothing is looked at once it has gone.
  */
 @Composable

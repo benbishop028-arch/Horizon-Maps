@@ -5,7 +5,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### Fixed
-- Map credit on Android Auto: it is smaller and stays at the bottom, then fades after 10 seconds instead of sitting on the map. Settings › Data and credits always has it
+- Map credit on Android Auto: it is smaller and stays at the bottom, then fades after 5 seconds instead of sitting on the map. Settings › Data and credits always has it
 
 ## 1.0.1577 — 2 Jan 2027
 
