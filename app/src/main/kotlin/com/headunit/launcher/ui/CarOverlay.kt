@@ -741,6 +741,15 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             carSpeedPos == "bottom" -> carSpeedSide == "left" || carTripAt == "right" || (carSpeedSide == "auto" && slim)
             else -> true
         }
+        // Cards on the right, and Android Auto's whole row of buttons up there as well (no tap on the map seen yet, or the demo drive is switched on):
+        // with no route the search bar goes in the free corner on the left, level with those buttons. Under the row and clear of the zoom
+        // buttons it hung in the middle of the map. Not where the speed has that corner, or the two wouldn't fit beside each other
+        val barTop = with(dens) { (16f * LocalAaDpPx.current).toDp() }
+        val barLeft = mir && !sideRow && !portrait && !round && engine.route == null && !arriving && !speedCorner && !speedTopRight &&
+            with(dens) { (insL + edge + maxOf(topW, maxWidth * 0.42f)).toPx() } < (a?.right?.toFloat() ?: wPx) -
+            com.headunit.launcher.ScreenFit.stripWidth(listOfNotNull(if (engine.resume != null) L.t("Carry on") else null, "", L.t("Places"), "")) * LocalAaDpPx.current
+        androidx.compose.runtime.SideEffect { engine.carBarLeft = barLeft }
+        val barAt = if (barLeft) Modifier.align(Alignment.TopStart).padding(start = insL + edge, top = barTop) else Modifier.align(al(Alignment.TopStart)).pads(start = left, top = top)
         var speedUnderH by remember { mutableStateOf(0) }
         // (worked out here: the screen's height can't be read from inside the column below)
         val optionalRoom = (maxHeight - turnTop - bottom - with(dens) { (aboveH + bottomColH + (if (tripCol) tripColH else 0) + (if (speedUnderTurn) speedUnderH else 0)).toDp() } - 28.dp - (if (speedUnderTurn) 8.dp else 0.dp)).coerceAtLeast(0.dp)
@@ -867,14 +876,15 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         var chipsPx by remember { mutableStateOf(0) }
         val chipsBudget = with(dens) {
             if (topBlockH == 0 || chipsPx == 0) 0.dp
-            else (maxHeight - top - bottom - bottomColH.toDp() - 10.dp - (topBlockH - chipsPx).toDp()).coerceAtLeast(0.dp)
+            // (in the corner away from the cards, what's below it is the speed)
+            else (maxHeight - (if (barLeft) barTop else top) - bottom - (if (barLeft) farSpeedH else bottomColH).toDp() - 10.dp - (topBlockH - chipsPx).toDp()).coerceAtLeast(0.dp)
         }
         // (a car with a rotary knob and no touchscreen can't reach any of this: Settings › Android Auto can leave it off, and
         // Places (★) in Android Auto's own buttons has Search, Home, Work and the rest, wass0035 #222)
         // a trip paused by a stop on the way (or stopped a few minutes ago): "Carry on to …", which starts by itself after 10 seconds
         // unless "Not now" is tapped, as Waze does (pc4096). It takes the search bar's place while it's up
         val resumeTo = if (engine.route == null && !arriving && !covered && !placesOpen && !engine.busy && !(carDrivingOnly && com.headunit.launcher.car.CarPanel.open)) engine.resume else null
-        if (resumeTo != null) Column(Modifier.align(al(Alignment.TopStart)).pads(start = left, top = top).width(topW).onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
+        if (resumeTo != null) Column(barAt.width(topW).onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
             .panel(10.dp, Look.CardShape, c.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
             val left10 = remember(resumeTo) { androidx.compose.animation.core.Animatable(1f) }
             LaunchedEffect(resumeTo) {
@@ -902,7 +912,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
         // Settings › Button size; everything inside the bar grows with it, and the bar gets wider so "Where to?" isn't cut short (#681)
         else if (engine.route == null && !arriving && !covered && !placesOpen && searchBtnCar) {
             val searchBtnSize = aaSize(com.headunit.launcher.ScreenFit.AA_BUTTON_DP, if (small) 48.dp else 56.dp) * carButtonScale(engine)
-            Box(Modifier.align(al(Alignment.TopStart)).pads(start = left, top = top)
+            Box(barAt
                 .onSizeChanged { topBlockH = it.height; topBlockW = it.width }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) }
                 .size(searchBtnSize).panel(10.dp, carShape(searchBtnSize), carQuickSurface(c)).carTap("search") { actions.search() },
                 contentAlignment = Alignment.Center) {
@@ -914,7 +924,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
                 (engine.prefs.i(PreferenceKeys.CAR_BAR_HEIGHT, 100).coerceIn(70, 100) / 100f)
             val barK = barH / 60.dp
             val searchW = if (portrait) topW else minOf(topW * barK.coerceIn(1f, 1.6f), maxOf(topW, maxWidth * 0.5f))
-            Column(Modifier.align(al(Alignment.TopStart)).pads(start = left, top = top).width(searchW).onSizeChanged { topBlockH = it.height; topBlockW = it.width }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) },
+            Column(barAt.width(searchW).onSizeChanged { topBlockH = it.height; topBlockW = it.width }.onGloballyPositioned { if (topShown) report(0, it.boundsInRoot()) },
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // the search bar: on its own it's a panel; with Home / Work and the round buttons under it, all of them share one panel
             // and the bar is a flat tile in it (the panel's 5 dp edges and gaps take the room the 10 dp gaps did, so it's no taller)
@@ -986,6 +996,7 @@ private fun CarScreenBody(engine: NavEngine, a: android.graphics.Rect?, actions:
             else if (portrait) Modifier.align(al(Alignment.TopStart)).pads(start = left, end = rightTop + 64.dp, top = turnTop + below)
             // (beside the turn card, from where it actually ends: it was started 42% of the way across, which a turn card of that
             // width, set in from the edge, ran a little past, so the two overlapped)
+            else if (barLeft) Modifier.align(Alignment.TopCenter).padding(top = top, start = insL + edge + with(dens) { topBlockW.toDp() } + 10.dp, end = left)
             else Modifier.align(Alignment.TopCenter).pads(top = top,
                 start = if (showTurn && turnW > 0) left + with(dens) { turnW.toDp() } + 10.dp else if (guiding) maxWidth * 0.42f + left
                     // (no route: beside the search bar and what is under it, not over them)
