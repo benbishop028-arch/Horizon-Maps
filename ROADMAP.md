@@ -205,8 +205,8 @@ Google does have an exception where data a user clearly agreed to pass on need n
 ## To pick up later (noted 28 December 2026)
 
 - **#764:** post there when Play open testing is ready to join, as promised. The issue is closed, so it is easy to forget.
-- **When open testing starts:** reword the GitHub app's Play invite (`ui/PlayInvite.kt`) and its translations; put the new store
-  pictures up once that version is on Play; check TomTom's terms allow the API key box in the Play version.
+- **When open testing starts:** once Google has approved it, change `play-test.txt` to `open to everyone` (the GitHub app's Play invite waits for that); put the new store
+  pictures up once that version is on Play.
 - **Reddit:** check the latest comments have had a reply (avoiding motorways, US wording, voice commands).
 - **Waiting on others:** #751 (Android Auto), #752 (battery use), and the rest of a freeze report sent on Reddit.
 - **Small jobs:** Ireland's welcome message names each county, and could name just the country; decide whether to delete the old

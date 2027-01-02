@@ -1,6 +1,6 @@
 # Horizon Maps privacy policy
 
-Last updated: 1 January 2027
+Last updated: 2 January 2027
 
 Horizon Maps is a navigation app for phones, car head units and Android Auto. This policy explains what information the app uses, where it goes, and the choices you have. It also applies to Horizon Nav, the same app published on GitHub.
 
@@ -14,7 +14,7 @@ Horizon Maps is a navigation app for phones, car head units and Android Auto. Th
 
 ## Information stored on your device
 
-The app stores your home, work and saved places, recent searches and destinations, your trip log, imported GPX tracks and your settings. If your car shares its speed or fuel level over Android Auto, the app shows them but doesn't send them anywhere. If you link a saved vehicle to your car's Bluetooth, the app keeps that paired device's name and address, and looks only at whether your phone has connected to it. These stay on your device. Uninstalling the app, or clearing its storage, deletes them.
+The app stores your home, work and saved places, recent searches and destinations, your trip log, imported GPX tracks and your settings. If your car shares its speed or fuel level over Android Auto, the app shows them but doesn't send them anywhere. If you link a saved vehicle to your car's Bluetooth, the app keeps that paired device's name and address, and looks only at whether your phone has connected to it. If you switch on Close the app when the car disconnects, and allow Nearby devices, the app also notices when car stereos and other Bluetooth devices connect or drop, to tell when you've left the car. It keeps the last 20 of those and other Android Auto connection events: the time and the kind of device, never its name. They are only sent if you send a problem report. These stay on your device. Uninstalling the app, or clearing its storage, deletes them.
 
 ## Information sent to services the app uses
 

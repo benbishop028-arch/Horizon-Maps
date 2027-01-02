@@ -194,6 +194,10 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = narrowS && !showList) { showList = true }
     // the Google Play testers invitation, opened from the banner at the top of the list
     var playInvite by remember { mutableStateOf(false) }
+    // (only once anyone can install it from there)
+    val playOpen by androidx.compose.runtime.produceState(playSeenOpen) {
+        if (BuildConfig.STORE != "play" && !value) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { playTestOpen() }.also { playSeenOpen = it }
+    }
     // Horizon Plus (Play edition, once its key server is set up)
     var plusOpen by remember { mutableStateOf(false) }
     if (plusOpen) PlusDialog { plusOpen = false }
@@ -261,7 +265,7 @@ private fun SettingsBody(prefs: Prefs, engine: NavEngine, onClose: () -> Unit) {
                 }
             } else {
             // GitHub edition: a small banner about the coming Google Play version; tapping it opens the testers invitation
-            if (BuildConfig.STORE != "play") PlayBanner(c) { playInvite = true }
+            if (playOpen) PlayBanner(c) { playInvite = true }
             if (com.headunit.launcher.Plus.offered) PlusBanner { plusOpen = true }
             sectionOrder.forEach { i ->
                 val s = sections[i]
@@ -2521,7 +2525,10 @@ internal fun PreviewFrame(side: Boolean, folds: Boolean, open: Boolean, onOpen: 
 }
 
 
-/** GitHub edition: a small banner at the top of the Settings list about the coming Google Play version (tap: the invitation). */
+/** GitHub edition: a small banner at the top of the Settings list about the Google Play version (tap: the invitation). */
+/** Found open already since the app started, so the banner is there at once. */
+private var playSeenOpen = false
+
 @Composable
 private fun PlayBanner(c: Vw, onClick: () -> Unit) {
     val blue = if (c.dark) Color(0xFF8FB6FF) else Color(0xFF1F5FBF)
@@ -2535,8 +2542,8 @@ private fun PlayBanner(c: Vw, onClick: () -> Unit) {
             Icon(Icons.Rounded.Shop, null, tint = blue, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(L.t("Horizon Maps is coming to Google Play"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(L.t("Tap to help test it"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Horizon Maps is on Google Play"), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(L.t("Tap to try it"), color = c.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = blue, modifier = Modifier.size(20.dp))
     }

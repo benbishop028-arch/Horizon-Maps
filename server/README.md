@@ -208,7 +208,7 @@ can be left out: reports still work.
    ```
 5. **Deploy**: `wrangler deploy`. It prints the server's address (like `https://horizon-maps-keys.<you>.workers.dev`).
 6. **Switch it on in the app**: put that address in `app/build.gradle.kts`, in the `play` flavour's `KEY_SERVER`.
-   For now only builds sent to Google Play's internal testing have it (`-PplusOn`); put it in for every build when Plus goes on sale.
+   Every Google Play build has it since open testing began (January 2027).
 
 ## Play Console
 

@@ -117,10 +117,9 @@ android {
             buildConfigField("Boolean", "SELF_UPDATE", "false")
             buildConfigField("String", "STORE", "\"play\"")
             buildConfigField("Boolean", "TRYOUT", "false")
-            // The Horizon Plus key server (see server/README.md). Without its address Plus is switched off. For now it is only in
-            // builds made with -PplusOn, which the build workflow adds for Google Play's internal testing and nothing else. When Plus
-            // goes on sale: put the address here for every build.
-            buildConfigField("String", "KEY_SERVER", if (project.hasProperty("plusOn")) "\"https://horizon-maps-keys.benbishop028.workers.dev\"" else "\"\"")
+            // The Horizon Plus key server (see server/README.md). Without its address Plus is switched off. On
+            // sale since open testing began (January 2027), so every Play build has it, whichever track it goes to.
+            buildConfigField("String", "KEY_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
             // Shared road reports: the same server's address (both editions share one set of reports). Empty: switched off.
             buildConfigField("String", "REPORT_SERVER", "\"https://horizon-maps-keys.benbishop028.workers.dev\"")
             // The offline search files' storage (Cloudflare R2, public address; .github/workflows/build-search-files.yml). Empty:
