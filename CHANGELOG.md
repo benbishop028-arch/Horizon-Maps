@@ -4,6 +4,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+## 1.0.1577 — 2 Jan 2027
+
 ### New
 - Routes with nothing downloaded, with Horizon Plus (Google Play version): trips work straight away, across borders too. The app fetches just the roads a trip needs and keeps them, so the same area works with no signal afterwards. On mobile data it asks before a download of more than 10 MB
 - Live chargers with Horizon Plus (Google Play version): charger lists show how many are free right now, such as "3 of 6 free". It covers most public networks in the Netherlands, France and Finland, and MFG EV Power and Clenergy EV in Great Britain
