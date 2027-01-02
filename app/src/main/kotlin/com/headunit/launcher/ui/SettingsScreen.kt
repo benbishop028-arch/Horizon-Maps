@@ -977,10 +977,28 @@ private fun GuidanceSection(prefs: Prefs, engine: NavEngine) {
         SToggle(prefs, L.t("Light up your destination"), PreferenceKeys.ARRIVAL_PLACE, true, L.t("On arrival the building glows, its entrance is marked and a dotted line shows the walk from the parking"))
         SToggle(prefs, L.t("Parking near your destination"), "parkprompt", true, (if (mi) L.t("About a mile") else L.t("About 1.5 km")) + L.t(" before you arrive, car parks close by with the walk from each"))
         SToggle(prefs, L.t("Route back"), "routeback", true, L.t("On the arrival card: one tap for the way back to where you started"))
+        CloseWhenCarGone(prefs)
     }
     SGroup(L.t("Other screens")) {
         SToggle(prefs, L.t("Next turn in the notification"), PreferenceKeys.TURN_NOTIF, true, L.t("The arrow, distance and road in Horizon Nav's notification while you navigate, for car launchers, watches and other screens that show navigation notifications"))
         if (android.os.Build.VERSION.SDK_INT >= 26) SToggle(prefs, L.t("Picture in picture"), PreferenceKeys.PIP, true, L.t("On a phone, on a route: going to the home screen or another app keeps the map, the next turn and the time left in a small window"))
+    }
+}
+
+/**
+ * Close the app when the car disconnects (SonicBjork, #705): by Android Auto, or the car's Bluetooth, which also covers driving with
+ * the app on the phone. Watching the Bluetooth needs Nearby devices, asked for here (Android only lets an app ask from its own screen).
+ */
+@Composable
+private fun CloseWhenCarGone(prefs: Prefs) {
+    val ctx = LocalContext.current
+    SToggle(prefs, L.t("Close the app when the car disconnects"), PreferenceKeys.CAR_CLOSE_ON_UNPLUG, false, L.t("When the car's Bluetooth or Android Auto disconnects, Horizon Nav on the phone closes too and any trip ends"))
+    if (prefs.b(PreferenceKeys.CAR_CLOSE_ON_UNPLUG, false) && com.headunit.launcher.CarBluetooth.offered(ctx)) {
+        var btOk by remember { mutableStateOf(com.headunit.launcher.CarBluetooth.allowed(ctx)) }
+        val askBt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { btOk = it }
+        if (!btOk) SItemStacked(L.t("Needs Android's Nearby devices permission, only to see when your phone connects to the car")) {
+            SButton(L.t("Allow"), primary = true) { try { askBt.launch(com.headunit.launcher.CarBluetooth.permission) } catch (e: Exception) { } }
+        }
     }
 }
 
@@ -1796,7 +1814,6 @@ private fun AndroidAutoSection(prefs: Prefs) {
         if (prefs.b(PreferenceKeys.CAR_MAPUI, true)) SChoice(L.t("Hide them after"), listOf("30" to L.t("30 s"), "60" to L.t("1 min"), "120" to L.t("2 min"), "300" to L.t("5 min"), "0" to L.t("Never")),
             prefs.s(PreferenceKeys.CAR_MAPUI_HIDE, "0"), L.t("Comes back when you touch the screen"), def = "0") { prefs.put(PreferenceKeys.CAR_MAPUI_HIDE, it) }
         SToggle(prefs, L.t("Keep the Report button showing"), PreferenceKeys.CAR_REPORT_KEEP, true, L.t("On Android Auto, Report stays up when the other buttons fade. Needs a recent version of Android Auto"))
-        SToggle(prefs, L.t("Close the app when Android Auto disconnects"), PreferenceKeys.CAR_CLOSE_ON_UNPLUG, false, L.t("When the phone disconnects from the car, by cable or wireless, Horizon Nav on the phone closes too and any trip on the phone ends"))
         SToggle(prefs, L.t("Sound button on the map"), PreferenceKeys.CAR_SOUND_BTN, true, if (com.headunit.launcher.BuildConfig.STORE == "play") null else L.t("Sound on, alerts only or muted, with one tap. During a route it's under Report"))
     }
     // Voice search from the car screen's microphone button listens through the app, which needs the microphone allowed. Android

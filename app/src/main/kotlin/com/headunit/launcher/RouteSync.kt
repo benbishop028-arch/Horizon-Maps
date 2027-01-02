@@ -21,7 +21,7 @@ object RouteSync {
     var carOn by androidx.compose.runtime.mutableStateOf(false)
         private set
 
-    /** Closes the app on the phone, set while its screen exists (for "Close the app when Android Auto disconnects"). */
+    /** Closes the app on the phone, set while its screen exists (for "Close the app when the car disconnects"). */
     @Volatile var closePhoneApp: (() -> Unit)? = null
 
     private fun noteCar() {

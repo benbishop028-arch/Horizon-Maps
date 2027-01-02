@@ -21,6 +21,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Recent places as you search: tap "Where to?" on a phone held upright and Home, Work and your last places are listed straight away, making way for results as you type (thanks to em-pi-three, #942)
 
 ### Fixed
+- Close the app when the car disconnects: replaces "Close the app when Android Auto disconnects" in Settings › Android Auto. It has moved to Settings › Turn & trip cards › Arriving, as it now also works when you drive with the app on the phone, and stays on if you had the old one on. It watches the car's Bluetooth as well as Android Auto, so it also works on phones where Android Auto never tells the app the car has gone, such as some with wireless Android Auto. It closes about 20 seconds after the car's Bluetooth drops, and asks for Android's Nearby devices permission for this (thanks to SonicBjork)
 - Other drivers' reports: they now show wherever you move the map to, not only within about 30 km of you
 - Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
 - Arriving on Android Auto: the summary with your distance and time no longer flickers (thanks to em-pi-three, #937)
