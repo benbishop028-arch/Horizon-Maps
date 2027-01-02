@@ -7,8 +7,8 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ### New
 - Start by itself after a voice request: a place you ask for by voice can start after the countdown too, instead of waiting for a tap. Off unless you switch it on (Settings › Routes & vehicle › Starting a route) (thanks to JoCarBin, #923)
 - GPX tracks: tap one of a track's named points to go straight there, or to join the track there and follow the rest (thanks to JoCarBin, #924)
-- "Slow down" only when you're further over: have it said 5 or 10 over the beep instead of with it, and give the speed alert its own volume (Settings › Speed limits › Over the limit) (thanks to read-my-comments on Reddit)
-- No background: your speed and the limit sign can sit straight on the map, with no card behind them, on phones and Android Auto (Settings › Speed display › Speedometer). Off unless you switch it on (thanks to bug67, #938)
+- "Slow down" only when you're further over: have it said 5 or 10 over the beep instead of with it, and give the speed alert its own volume (Settings › Speed & limits › Over the limit) (thanks to read-my-comments on Reddit)
+- No background: your speed and the limit sign can sit straight on the map, with no card behind them, on phones and Android Auto (Settings › Speed & limits › Speedometer). Off unless you switch it on (thanks to bug67, #938)
 - Sound button during a route on Android Auto: under Report, each tap goes to sound on, alerts only or muted. Settings › Android Auto › Sound button on the map turns it off (thanks to em-pi-three, #940)
 - Prices at a fuel stop: pull up at a fuel station on your trip and its card shows what each fuel costs there, until you drive off or close it. Only where the app knows the prices (thanks to ZarulOfficial, #928 and #927)
 - Malaysia's fuel prices: RON95, RON97 and diesel, updated each week, on a fuel station's card and when you stop at one. Diesel in Sabah and Sarawak has its own price (thanks to ZarulOfficial, #926)
