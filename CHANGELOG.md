@@ -5,12 +5,19 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 ## Unreleased
 
 ### New
+- Routes with nothing downloaded, with Horizon Plus (Google Play version): trips work straight away, across borders too. The app fetches just the roads a trip needs and keeps them, so the same area works with no signal afterwards. On mobile data it asks before a download of more than 10 MB
+- Live chargers with Horizon Plus (Google Play version): charger lists show how many are free right now, such as "3 of 6 free". It covers most public networks in the Netherlands, France and Finland, and MFG EV Power and Clenergy EV in Great Britain
+- Share your trip live with Horizon Plus (Google Play version): send someone a link and they can watch where you are and when you'll arrive, in any web browser. It stops when you arrive, and only your latest position is kept
+- More cars and map themes with Horizon Plus (Google Play version): 8 extra 3D cars and 6 extra themes, such as Synthwave, Blueprint and Aurora
 - Four 3D models for Horizon Plus (Google Play version): drive as a Hippie Van, a Dolphin, Saint Nicholas or Santa’s Sleigh. Choose one under Model shape in Settings (thanks to mronion212, #934)
 
 ### Improved
+- Fuel for each vehicle: choose what it runs on when you add or edit a vehicle in Settings (thanks to desko1973, #953)
+- Invitation to Horizon Maps (GitHub version): it is now for everyone, and only appears once anyone can install it
 - Smoother map on a route: finding the 3D buildings that hide your route takes far less work (thanks to SonicBjork, #950)
 
 ### Fixed
+- Fuel and electricity prices: outside Britain the box now asks for euros or dollars, such as 1.899, instead of cents. A price you typed before still counts the same (thanks to catman-hugo, #954)
 - Close the app when the car disconnects: it now works on phones where Android Auto never says the car has gone, by watching the car's Bluetooth too, and when you drive with just the phone. It has moved from Settings › Android Auto to Settings › Turn & trip cards › Arriving, and is still off unless you turn it on (thanks to SonicBjork, #951)
 
 ## 1.0.1569 — 2 Jan 2027

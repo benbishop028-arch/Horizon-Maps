@@ -1,10 +1,8 @@
-• Horizon Plus: live traffic, closures, faster routes and more house numbers, on phones and Android Auto
-• No API key needed: download an area for routes
-• 3D map with over 3,000 landmarks, and a new look
-• Android Auto: search bar with a mic
-• Schedule trips and get a reminder to set off
-• Your lane glows green before a turn
-• Motorway tolls in Italy
-• Better postcode search, and offline routes across borders
-• Speed cameras worldwide
-Update old areas for the new search.
+• Horizon Plus: live traffic, faster routes, live chargers and trip sharing
+• 4 new 3D models with Plus: Hippie Van, Dolphin, Saint Nicholas and Santa's Sleigh
+• Your route line follows the street
+• Maps and buildings load faster after a search
+• Electric cars: battery use on every route
+• Save several vehicles, each with its own fuel
+• Free: no API key needed. Download an area for routes
+This is a test version: please send feedback from Settings.

@@ -19,30 +19,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Shop
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -51,26 +45,25 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** The Google Group testers join (joining it is what lets them into the closed test). */
-internal const val PLAY_GROUP_URL = "https://groups.google.com/g/horizon-maps-testers"
-/** Google's page for joining the closed test, which then leads to the Play Store. */
+/** Google Play's page for joining the open test, which then leads to the store. */
 internal const val PLAY_TEST_URL = "https://play.google.com/apps/testing/com.headunit.nav.play"
 
 /**
- * Whether the "Install from Play" button is open yet: it stays behind its "Coming soon" sign until the repository holds a
- * play-test.txt saying "open" (added once Google has approved the test), so it opens for everyone without an app update.
- * Read once when the card shows; no signal, or anything unexpected, keeps it closed.
+ * Whether anyone can install it yet: the repository's play-test.txt says "everyone" once Google has approved the open test, so the
+ * invitation appears without an app update. (Versions from the closed test look for "open" there, so that stays the first word.)
+ * No signal, or anything unexpected, is no.
  */
-private fun playTestOpen(): Boolean = try {
+internal fun playTestOpen(): Boolean = try {
     if (com.headunit.launcher.Net.offline) false else {
         val c = java.net.URL("https://raw.githubusercontent.com/${com.headunit.launcher.BuildConfig.UPDATE_REPO}/main/play-test.txt")
             .openConnection() as java.net.HttpURLConnection
         c.connectTimeout = 6000; c.readTimeout = 6000
         c.setRequestProperty("User-Agent", "HorizonNav/1.0")
-        try { c.responseCode == 200 && c.inputStream.bufferedReader().use { it.readText() }.trim().lowercase().startsWith("open") }
+        try { c.responseCode == 200 && openToAll(c.inputStream.bufferedReader().use { it.readText() }) }
         finally { try { c.disconnect() } catch (e: Exception) { } }
     }
 } catch (e: Throwable) { false }
+internal fun openToAll(text: String): Boolean = "everyone" in text.lowercase()
 
 private fun openInvite(ctx: Context, url: String) {
     try {
@@ -84,9 +77,8 @@ private fun openInvite(ctx: Context, url: String) {
 internal enum class InviteClose { LATER, NEVER, DONE }
 
 /**
- * The GitHub edition's invitation to test Horizon Maps on Google Play: two steps (join the testers group, install from Play), a QR
- * code of the group page for head units without a browser, "Not now" and "Don't show again". Until the test is open, the Install
- * button sits behind a "Coming soon" sign, like a shop that's about to open. Wide (two panes) in landscape, one column in portrait.
+ * The GitHub edition's invitation to Horizon Maps on Google Play, now anyone can join: what's different there, one button, a QR code
+ * of its page for head units without a browser, "Not now" and "Don't show again". Wide (two panes) in landscape, one column in portrait.
  */
 @Composable
 internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
@@ -97,9 +89,7 @@ internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
     val blue = if (dark) Color(0xFF8FB6FF) else Color(0xFF1F5FBF)
     val headBg = if (dark) Color(0xFF1F2E46) else Color(0xFFE2ECFB)
     val headText = if (dark) Color(0xFFD3DDEB) else Color(0xFF2C3E5C)
-    val qr = remember { donateQr(PLAY_GROUP_URL, 400) }
-    var open by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { open = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { playTestOpen() } }
+    val qr = remember { donateQr(PLAY_TEST_URL, 400) }
     Dialog(onDismissRequest = { onClose(InviteClose.LATER) }, properties = DialogProperties(usePlatformDefaultWidth = !wide)) {
         val shape = RoundedCornerShape(28.dp)
         val maxH = (conf.screenHeightDp.dp - 32.dp).coerceAtLeast(240.dp)
@@ -108,27 +98,26 @@ internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(blue.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Shop, null, tint = blue, modifier = Modifier.size(24.dp))
                 }
-                Text(L.t("Help test Horizon Maps on Google Play"), color = v.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp)
-                Text(L.t("Horizon Nav is coming to the Play Store as Horizon Maps, and Google needs at least 12 testers for 14 days first. It's the same app, installed separately, so it won't touch this one. Keep it installed for 14 days and use it now and then."),
+                Text(L.t("Horizon Maps is on Google Play"), color = v.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp)
+                Text(L.t("It's in open testing, so anyone can try it. It's this app under its Play name, installed separately, so this one stays as it is."),
                     color = headText, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
-        val steps: @Composable () -> Unit = {
+        val what: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for ((i, s) in listOf(L.t("Join the testers group"), L.t("Install Horizon Maps from the Play Store")).withIndex()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.size(24.dp).clip(CircleShape).background(blue), contentAlignment = Alignment.Center) {
-                                Text("${i + 1}", color = if (dark) Color(0xFF0E1B30) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for ((icon, s) in listOf(Icons.Rounded.DirectionsCar to L.t("Shows in Android Auto by itself"), Icons.Rounded.Update to L.t("Updated by Google Play"),
+                        Icons.Rounded.Key to L.t("No API key. Live traffic comes with Horizon Plus, a paid extra"))) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(icon, null, tint = blue, modifier = Modifier.size(24.dp))
                             FitText(s, v.text, 15f, lines = 5, center = false)
                         }
                     }
-                    Text(L.t("Sign in with the Google account you use for the Play Store."), color = v.sub, fontSize = 13.sp, lineHeight = 18.sp)
                 }
-                if (qr != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // (a phone can just tap the button: the code is for a head unit)
+                if (qr != null && conf.screenWidthDp >= 600) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(116.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp)) {
-                        Image(qr, L.t("QR code for the testers group"), Modifier.size(104.dp), filterQuality = FilterQuality.None)
+                        Image(qr, L.t("QR code for Google Play"), Modifier.size(104.dp), filterQuality = FilterQuality.None)
                     }
                     Text(L.t("Scan with your phone"), color = v.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
@@ -136,20 +125,9 @@ internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
         }
         val buttons: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { openInvite(ctx, PLAY_GROUP_URL) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = blue, contentColor = if (dark) Color(0xFF0E1B30) else Color.White)) {
-                        Text(L.t("Join the group"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
-                    }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Button(onClick = { if (open) { openInvite(ctx, PLAY_TEST_URL); onClose(InviteClose.DONE) } }, modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = v.tile, contentColor = v.text)) {
-                            Text(L.t("Install from Play"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
-                        }
-                        if (!open) ComingSoonSign(Modifier.clickable {
-                            android.widget.Toast.makeText(ctx, L.t("This opens once Google has approved the test. Join the group now and you'll be ready."), android.widget.Toast.LENGTH_LONG).show()
-                        })
-                    }
+                Button(onClick = { openInvite(ctx, PLAY_TEST_URL); onClose(InviteClose.DONE) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = blue, contentColor = if (dark) Color(0xFF0E1B30) else Color.White)) {
+                    Text(L.t("Open Google Play"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(L.t("Not now"), color = v.sub, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onClose(InviteClose.LATER) }.padding(8.dp))
@@ -162,39 +140,11 @@ internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
             Row(Modifier.width(cardW).heightIn(max = maxH).clip(shape).background(v.surface).border(1.dp, v.line, shape).padding(18.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Box(Modifier.weight(0.45f)) { head() }
-                Column(Modifier.weight(0.55f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) { steps(); buttons() }
+                Column(Modifier.weight(0.55f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) { what(); buttons() }
             }
         } else {
             Column(Modifier.fillMaxWidth().heightIn(max = maxH).clip(shape).background(v.surface).border(1.dp, v.line, shape).verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) { head(); steps(); buttons() }
+                verticalArrangement = Arrangement.spacedBy(16.dp)) { head(); what(); buttons() }
         }
-    }
-}
-
-/**
- * The "Coming soon" sign over the Install button: a yellow board with black and yellow hazard stripes along its edges, hung at
- * a slight angle, like the sign on a shop that's about to open.
- */
-@Composable
-private fun ComingSoonSign(modifier: Modifier = Modifier) {
-    val yellow = Color(0xFFFFC928)
-    val ink = Color(0xFF1A1A1A)
-    Box(modifier.rotate(-5f).clip(RoundedCornerShape(6.dp)).background(yellow).drawBehind {
-        // hazard stripes along the top and bottom edges
-        val band = 6.dp.toPx(); val step = 12.dp.toPx()
-        for (top in listOf(0f, size.height - band)) {
-            var x = -band
-            while (x < size.width + band) {
-                val p = Path().apply {
-                    moveTo(x, top + band); lineTo(x + step / 2f, top + band); lineTo(x + step / 2f + band, top); lineTo(x + band, top); close()
-                }
-                drawPath(p, ink)
-                x += step
-            }
-        }
-        drawLine(ink, Offset(0f, band), Offset(size.width, band), 1.dp.toPx())
-        drawLine(ink, Offset(0f, size.height - band), Offset(size.width, size.height - band), 1.dp.toPx())
-    }.border(2.dp, ink, RoundedCornerShape(6.dp)).padding(horizontal = 14.dp, vertical = 11.dp), contentAlignment = Alignment.Center) {
-        FitText(L.t("COMING SOON"), ink, 15f, weight = FontWeight.Black)
     }
 }

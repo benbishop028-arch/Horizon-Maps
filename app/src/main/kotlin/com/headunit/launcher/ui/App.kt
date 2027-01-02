@@ -126,7 +126,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
             delay(15_000)
         }
     }
-    // the invitation to test Horizon Maps on Google Play (GitHub edition only): a while after the app opens, only when you're
+    // the invitation to Horizon Maps on Google Play (GitHub edition only, once anyone can join): a while after the app opens, only when you're
     // stopped with no route, never over the What's new or donate cards. "Not now" brings it back in 3 days
     var playInviteVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -134,6 +134,7 @@ fun App(prefs: Prefs, engine: NavEngine, map: MapBinding) { SafeArea(prefs) { Te
         val st = prefs.s(PreferenceKeys.PLAY_INVITE, "")
         if (st == "never" || (st.toLongOrNull() ?: 0L) > System.currentTimeMillis()) return@LaunchedEffect
         delay(40_000)   // let the map settle first
+        if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { playTestOpen() }) return@LaunchedEffect
         while (true) {
             if (!whatsNewVisible && !donateVisible && engine.route == null && !engine.previewing && (engine.fix?.speed ?: 0.0) < 2.0) { playInviteVisible = true; break }
             delay(15_000)

@@ -46,6 +46,8 @@ import java.util.Locale
 
 internal fun vehicleIcon(kind: String) = when (kind) { "lorry" -> Icons.Rounded.LocalShipping; "moto" -> Icons.Rounded.TwoWheeler; else -> Icons.Rounded.DirectionsCar }
 /** What each kind is called, in the order they're offered. */
+/** What a vehicle can run on, in the order they're offered. */
+internal fun fuelKinds() = listOf("E10" to L.t("Unleaded"), "E5" to L.t("Super"), "B7" to L.t("Diesel"), "E85" to L.t("Bioethanol (E85)"), "LPG" to L.t("LPG (Autogas)"), "EV" to L.t("Electric"))
 internal fun vehicleKinds() = listOf("car" to L.t("Car"), "moto" to L.t("Motorcycle"), "lorry" to L.t("Lorry"))
 
 /** "4.0 m × 2.55 m × 16.5 m · 44 t", or just "Car". */
@@ -86,7 +88,7 @@ internal fun VehiclesGroup(prefs: Prefs) {
                     }
                     if (on) Text(L.t("In use"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = if (saved.isEmpty()) 10.dp else 2.dp))
                     if (saved.isNotEmpty()) Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).pressClick { edit = v }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Edit, L.t("Rename"), tint = c.sub, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Rounded.Edit, L.t("Edit"), tint = c.sub, modifier = Modifier.size(22.dp))
                     }
                   }
                   // (the car it's switched to by: a row of its own to tap, across the whole tile, SirColeslaw #909)
@@ -103,12 +105,13 @@ internal fun VehiclesGroup(prefs: Prefs) {
             }
         }
     }
-    if (adding) VehicleDialog(L.t("Add a vehicle"), "", kind = true, onSave = { n, k ->
-        Garage.add(prefs, n.ifBlank { vehicleKinds().first { it.first == k }.second }, k, L.t("My vehicle")); adding = false
+    if (adding) VehicleDialog(L.t("Add a vehicle"), "", kind = true, fuel = prefs.s(PreferenceKeys.FUEL_TYPE, "E10"), onSave = { n, k, f ->
+        Garage.add(prefs, n.ifBlank { vehicleKinds().first { it.first == k }.second }, k, L.t("My vehicle"), f); adding = false
     }, onRemove = null) { adding = false }
     link?.let { v -> BluetoothDialog(v.bt, onPick = { d -> Garage.link(prefs, v.id, d?.address.orEmpty(), d?.name.orEmpty()); CarBluetooth.refresh(); link = null }) { link = null } }
     edit?.let { v ->
-        VehicleDialog(L.t("Rename"), v.name, kind = false, onSave = { n, _ -> Garage.rename(prefs, v.id, n.ifBlank { v.name }); edit = null },
+        val had = v.set[PreferenceKeys.FUEL_TYPE] ?: if (v.full) "E10" else ""
+        VehicleDialog(L.t("Edit"), v.name, kind = false, fuel = had, onSave = { n, _, f -> Garage.rename(prefs, v.id, n.ifBlank { v.name }); if (f != had) Garage.fuel(prefs, v.id, f); edit = null },
             onRemove = if (saved.size > 1) ({ Garage.remove(prefs, v.id); edit = null }) else null) { edit = null }
     }
 }
@@ -142,16 +145,20 @@ private fun BluetoothDialog(now: String, onPick: (CarBluetooth.Device?) -> Unit,
 }
 
 @Composable
-private fun VehicleDialog(title: String, start: String, kind: Boolean, onSave: (String, String) -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit) {
+internal fun VehicleDialog(title: String, start: String, kind: Boolean, fuel: String, onSave: (String, String, String) -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit) {
     val c = LocalVw.current
     var name by remember { mutableStateOf(start) }
     var what by remember { mutableStateOf("car") }
+    var runs by remember { mutableStateOf(fuel) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().clip(Look.PanelShape).background(c.panel).verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             LookDialogTitle(title, vehicleIcon(what))
             SField(name, { name = it.take(40) }, placeholder = L.t("Name"), width = 436.dp, fill = true)
             if (kind) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((k, n) in vehicleKinds()) Pill(n, what == k, { what = k }) }
-            LookDialogButtons(L.t("Save"), { onSave(name.trim(), what) }, others = listOfNotNull(onRemove?.let { L.t("Remove") to it }, L.t("Cancel") to onClose))
+            // (each vehicle's own fuel, here as well as in Settings › Fuel & charging, desko1973 #953)
+            Text(L.t("Fuel"), color = c.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((k, n) in fuelKinds()) Pill(n, runs == k, { runs = k }) }
+            LookDialogButtons(L.t("Save"), { onSave(name.trim(), what, runs) }, others = listOfNotNull(onRemove?.let { L.t("Remove") to it }, L.t("Cancel") to onClose))
         }
     }
 }
