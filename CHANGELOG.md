@@ -4,6 +4,17 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### Improved
+- Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)
+- Average speed checks: the app now warns about them with no route set too, as you come up to one, drive in and when your average is too high. They need to be on OpenStreetMap (thanks to Jacko98-98, #946, and RichRatsch on Reddit)
+
+### Fixed
+- Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
+- Arriving on Android Auto: the summary with your distance and time no longer flickers (thanks to em-pi-three, #937)
+- Fuel & charging: numbers such as 5,4 or 5.0 can be typed normally, with a comma or a point (thanks to mronion212, #939)
+- Search as a button: tapping it shows your recent places first, and the keyboard waits until you tap the search bar. Closing the keyboard no longer closes everything (thanks to Jacko98-98, #944, and mariogrc on Reddit)
+- Fuel prices in Spain: when the ministry's usual address is out of order, the app tries its other one (thanks to Zriel88, #931)
+
 ## 1.0.1563 — 2 Jan 2027
 
 ### New
@@ -22,8 +33,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Android Auto map credit: the blue "i" under the trip card is gone. The map makers' names are in small text instead, where nothing covers them (thanks to mronion212, #918)
 - Orange Report button on Android Auto: once Android Auto's own buttons fade, Report is the same orange as on the phone, on wide touch screens. In Android Auto's own row it's still black or white, as Android Auto decides that (thanks to joebGer19 and bug67, #916, #907)
 - Fuel brands from a list: tick the ones you want instead of typing them, or search for and add another (Settings › Fuel & charging › Fuel brands) (thanks to mronion212, #880)
-- Fuel brands: with Only these chosen, the map shows just your brands too. In the Netherlands, Circle K now also finds TotalEnergies stations (thanks to mronion212, #880)
-- Average speed checks: the app now warns about them with no route set too, as you come up to one, drive in and when your average is too high. They need to be on OpenStreetMap (thanks to Jacko98-98, #946, and RichRatsch on Reddit)
 
 ### Fixed
 - Avoiding clean air zones on long trips: the route kept out of only some of them, so it could still go through one, with the warning saying so. TomTom now keeps out of them itself, and if its route still goes into one, the app asks once more for a way round it (thanks to jhahvhi, #914)
@@ -32,11 +41,6 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Storage tanks: more round tanks and silos are shown without windows, including big ones the map data draws with only a few corners (thanks to bug67, #903)
 - Keyboard opening by itself: it no longer comes back after you've picked a result, and waits for a tap on the search box when you add a place or change its address (thanks to desko1973, #802)
 - Long road names on Android Auto: a name too long to fit beside the cards now goes on two lines instead of disappearing (thanks to mronion212, #899)
-- Roundabouts: the turn card keeps the roundabout, its exit number and how far it is to your exit until you have left it, and the next turn is only spoken after that (thanks to mronion212, #932)
-- Arriving on Android Auto: the summary with your distance and time no longer flickers (thanks to em-pi-three, #937)
-- Fuel & charging: numbers such as 5,4 or 5.0 can be typed normally, with a comma or a point (thanks to mronion212, #939)
-- Search as a button: tapping it shows your recent places first, and the keyboard waits until you tap the search bar. Closing the keyboard no longer closes everything (thanks to Jacko98-98, #944, and mariogrc on Reddit)
-- Fuel prices in Spain: when the ministry's usual address is out of order, the app tries its other one (thanks to Zriel88, #931)
 
 ## 1.0.1561 — 31 Dec 2026
 
