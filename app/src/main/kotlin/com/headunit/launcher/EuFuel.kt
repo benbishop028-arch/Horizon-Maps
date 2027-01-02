@@ -38,9 +38,13 @@ object EuFuel {
         myPrices
     }
 
+    /** Portugal: not in the Google Play version, which has a paid subscription: whether DGEG's prices may be used in one isn't known. */
+    private val portugalOk: Boolean get() = BuildConfig.STORE != "play"
+
     /** Countries with a price service here (Germany only once a Tankerkönig key is in). */
     fun supported(country: String, prefs: Prefs): Boolean = when (country.uppercase()) {
-        "FR", "AT", "IT", "ES", "PT", "SI" -> true
+        "FR", "AT", "IT", "ES", "SI" -> true
+        "PT" -> portugalOk
         "DE" -> prefs.s(PreferenceKeys.TANKERKOENIG_KEY, "").isNotBlank()
         "AU" -> prefs.s(PreferenceKeys.NSW_FUEL_KEY, "").isNotBlank() && prefs.s(PreferenceKeys.NSW_FUEL_SECRET, "").isNotBlank()
         else -> false
@@ -57,7 +61,7 @@ object EuFuel {
         // (Italy's petrol is all one "Benzina", so Unleaded and Super both get it)
         "IT" -> fuel in setOf("E10", "E5", "B7", "LPG")
         "ES" -> fuel in setOf("E10", "E5", "B7", "LPG")
-        "PT" -> PtFuel.ids(fuel).isNotEmpty()
+        "PT" -> portugalOk && PtFuel.ids(fuel).isNotEmpty()
         "SI" -> fuel in setOf("E10", "E5", "B7", "LPG")
         else -> false
     }
@@ -71,7 +75,7 @@ object EuFuel {
             "AU" -> nsw(prefs, c, radiusKm.coerceIn(1, 25), fuel)
             "IT" -> italy(c, radiusKm.coerceIn(1, 25), fuel)
             "ES" -> spain(c, radiusKm.coerceIn(1, 25), fuel)
-            "PT" -> portugal(c, radiusKm.coerceIn(1, 25), fuel)
+            "PT" -> if (!portugalOk) emptyList() else portugal(c, radiusKm.coerceIn(1, 25), fuel)
             "SI" -> slovenia(c, radiusKm.coerceIn(1, 25), fuel)
             else -> emptyList()
         }

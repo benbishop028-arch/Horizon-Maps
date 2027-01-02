@@ -119,7 +119,8 @@ internal fun PlayInviteDialog(dark: Boolean, onClose: (InviteClose) -> Unit) {
                     Box(Modifier.size(116.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp)) {
                         Image(qr, L.t("QR code for Google Play"), Modifier.size(104.dp), filterQuality = FilterQuality.None)
                     }
-                    Text(L.t("Scan with your phone"), color = v.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(L.t("Scan with your phone"), color = v.sub, fontSize = 12.sp, lineHeight = 15.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp).width(124.dp))
                 }
             }
         }

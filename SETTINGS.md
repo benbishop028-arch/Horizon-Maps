@@ -381,7 +381,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 - **Suggest a fuel stop**: *Off*, *Long trips* (over about 95 miles or 150 km) or *Always*. The route screen, on Android Auto too, shows the best-value station along the way with a button to add it. For an electric car it's on or off, and suggests the charging point with the shortest detour when the trip needs a charge.
 - **Fuel brands**: tick the brands you prefer, for a fuel card or a favourite chain: the usual ones in your country and those at stations already found. One that isn't listed can be added. Then *Show these first* or *Only these*.
 - **Prices**: UK prices need your own free **Client ID** and **Client secret** from the government's Fuel Finder. **Spotted a wrong price?** reports one.
-- **Fuel prices outside the UK**: free and with no key in France, Austria, Italy, Spain, Portugal and Slovenia. Germany needs a free **Tankerkönig key**; New South Wales and Tasmania a **FuelCheck API key** and **FuelCheck API secret**.
+- **Fuel prices outside the UK**: free and with no key in France, Austria, Italy, Spain, Portugal (not in the Google Play version) and Slovenia. Germany needs a free **Tankerkönig key**; New South Wales and Tasmania a **FuelCheck API key** and **FuelCheck API secret**.
 
 **Your electric car**
 - **Battery estimate on the trip card**: roughly how much battery you'll arrive with, allowing for speed, cold and hills. The route choice shows it for every route, with how much each one takes. It shows once the car shares its battery level over Android Auto, or you've set **Battery now** on the route screen. It's an estimate, not a reading from the car.

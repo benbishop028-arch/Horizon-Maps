@@ -156,7 +156,7 @@ internal fun VehicleDialog(title: String, start: String, kind: Boolean, fuel: St
             SField(name, { name = it.take(40) }, placeholder = L.t("Name"), width = 436.dp, fill = true)
             if (kind) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((k, n) in vehicleKinds()) Pill(n, what == k, { what = k }) }
             // (each vehicle's own fuel, here as well as in Settings › Fuel & charging, desko1973 #953)
-            Text(L.t("Fuel"), color = c.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(L.t("Your fuel"), color = c.sub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((k, n) in fuelKinds()) Pill(n, runs == k, { runs = k }) }
             LookDialogButtons(L.t("Save"), { onSave(name.trim(), what, runs) }, others = listOfNotNull(onRemove?.let { L.t("Remove") to it }, L.t("Cancel") to onClose))
         }

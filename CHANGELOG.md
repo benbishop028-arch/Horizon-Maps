@@ -12,6 +12,7 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 - Four 3D models for Horizon Plus (Google Play version): drive as a Hippie Van, a Dolphin, Saint Nicholas or Santa’s Sleigh. Choose one under Model shape in Settings (thanks to mronion212, #934)
 
 ### Improved
+- Fuel prices in Portugal (Google Play version): no longer shown there, as the official prices may not be allowed in an app with a paid subscription. Petrol stations are still listed
 - Fuel for each vehicle: choose what it runs on when you add or edit a vehicle in Settings (thanks to desko1973, #953)
 - Invitation to Horizon Maps (GitHub version): it is now for everyone, and only appears once anyone can install it
 - Smoother map on a route: finding the 3D buildings that hide your route takes far less work (thanks to SonicBjork, #950)
