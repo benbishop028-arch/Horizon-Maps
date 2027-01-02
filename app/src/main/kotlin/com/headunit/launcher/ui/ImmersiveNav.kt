@@ -651,6 +651,7 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 AnimatedVisibility(showResults && !searchAtBottom, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
                     ImmResults(engine, q) { q = "" }
                 }
+                if (narrow && searchIn && typingUp && !searchAtBottom && !showResults && q.isBlank()) SearchRecents(engine, Modifier.panel(10.dp, Look.CardShape, c.surface).padding(vertical = 6.dp))
                 AnimatedVisibility(engine.walk == null && !sheetMode && !showResults && q.isEmpty() && engine.nearbyKind == null && !tucked, enter = fadeIn(tween(220)) + androidx.compose.animation.expandVertically(tween(260)), exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(tween(200))) {
                     if (!narrow) {
                         // (a wide screen: the panel that slides out from under the search bar, see landOpen)
@@ -1240,6 +1241,8 @@ private fun MapScreen(engine: NavEngine, onSettings: () -> Unit) {
                 if (engine.results.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth()
                     .imePadding().padding(start = 16.dp, end = 16.dp, bottom = tripH + 8.dp)
                     .heightIn(max = (screenH - imeDp - tripH - 56.dp).coerceAtLeast(140.dp))) { ImmResults(engine, q) { q = "" } }
+                else if (searchIn && typingUp && q.isBlank()) SearchRecents(engine, Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).imePadding().padding(start = 16.dp, end = 16.dp, bottom = tripH + 8.dp)
+                    .heightIn(max = (screenH - imeDp - tripH - 56.dp).coerceAtLeast(140.dp)).panel(10.dp, Look.CardShape, c.surface).padding(vertical = 6.dp))
                 val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                 val sheetBelow = homeSheetUp && !searchIn
                 Column(Modifier.align(Alignment.BottomCenter).widthIn(max = com.headunit.launcher.ScreenFit.UPRIGHT_CARD_W.dp).fillMaxWidth().imePadding()
@@ -3179,6 +3182,34 @@ internal fun ImmResults(engine: NavEngine, q: String, flat: Boolean = false, onP
                     .pressClick { kb?.hide(); focus.clearFocus(); onPicked(); if (from != null) engine.goTrip(from, p) else engine.startRoute(p) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Text(L.t("Go"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
+            }
+        }
+    }
+}
+
+/** In the search bar with nothing typed yet: Home, Work and the last places you went to, above the keyboard (em-pi-three, #942). A tap plans the route. */
+@Composable
+internal fun SearchRecents(engine: NavEngine, modifier: Modifier) {
+    val c = LocalVw.current
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val raw = engine.prefs.s(PreferenceKeys.PLACES_RECENT, "")
+    val list = remember(raw) {
+        val own = listOf("home" to Icons.Rounded.Home, "work" to Icons.Rounded.Work).mapNotNull { (k, i) -> engine.places.slot(k)?.let { Triple(it, L.t(if (k == "home") "Home" else "Work"), i) } }
+        own + engine.places.recents().filter { r -> own.none { Geo.dist(it.first.pos, r.pos) < 60 } }.take(6).map { Triple(it, it.name, Icons.Rounded.History) }
+    }
+    if (list.isEmpty()) return
+    val here = engine.fix?.pos
+    LazyColumn(modifier.fillMaxWidth()) {
+        items(list) { (p, name, icon) ->
+            Row(Modifier.fillMaxWidth().clickable { kb?.hide(); focus.clearFocus(); engine.startRoute(p) }.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = if (icon == Icons.Rounded.History) c.sub else c.accent, modifier = Modifier.size(24.dp))
+                Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                    Text(name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = if (icon == Icons.Rounded.History) p.sub else ""
+                    if (sub.isNotBlank()) Text(sub, color = c.sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (here != null) Text(Geo.fmtDist(Geo.dist(here, p.pos), engine.imperial), color = c.sub, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }

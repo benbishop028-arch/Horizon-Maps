@@ -807,6 +807,8 @@ internal fun DockHome(engine: NavEngine, q: String, bar: (@Composable () -> Unit
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.sub.copy(alpha = 0.5f)))
             }
             if (engine.results.isNotEmpty()) Box(Modifier.heightIn(max = resultsMax).padding(bottom = 8.dp)) { ImmResults(engine, q, flat = true, onPicked = onPicked) }
+            // (nothing typed yet: where you've been lately, em-pi-three #942)
+            else if (!below && q.isBlank()) SearchRecents(engine, Modifier.heightIn(max = resultsMax).padding(bottom = 8.dp))
             bar()
         }
         if (!below) return@Column
