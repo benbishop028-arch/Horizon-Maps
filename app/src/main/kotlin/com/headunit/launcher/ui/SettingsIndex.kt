@@ -176,6 +176,7 @@ private val allSettingsIndex = listOf(
     SettingRef("Picture in picture", "The map in a small window when you leave the app on a route", "Other screens", 6),
     SettingRef("Your speed next to the limit", "", "Speedometer", 20),
     SettingRef("Speedometer ring", "Fills towards the limit, turning amber then red", "Speedometer", 20),
+    SettingRef("No background", "Your speed and the limit sign straight on the map, with no card behind them", "Speedometer", 20),
     SettingRef("Big speed limit sign", "Swaps them round: the limit sign big, your speed small beside it", "Speedometer", 20),
     SettingRef("Speed limit and speedometer size", "", "Speedometer", 20),
     SettingRef("Altitude", "Your height above sea level, above your speed", "Speedometer", 20),

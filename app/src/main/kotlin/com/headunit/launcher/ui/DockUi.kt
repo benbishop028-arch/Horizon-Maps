@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -282,42 +283,60 @@ internal fun DockSpeed(engine: NavEngine) {
     // (no "mph" or "km/h" under it: the limit sign beside it is in the same unit, and the number can be bigger, fahadfadi #743)
     // (Settings › Speed display › Speedometer ring: your speed in a ring that fills towards the limit)
     val ring = engine.prefs.b(PreferenceKeys.SPEEDRING, true)
+    // (Settings › Speedometer › No background: nothing behind them, an edge round your speed instead so it reads on any map, #938)
+    val plain = engine.prefs.b(PreferenceKeys.SPEED_PLAIN, false)
+    val behind = if (plain) Modifier else Modifier.dockCapsule()
     // (your speed turned off: the sign on its own, with nothing behind it)
     if (!show) { SpeedLimitSign(engine, 66.dp * sk); return }
-    if (LocalDockSpeed.current != 0) Row(Modifier.heightIn(min = 72.dp).dockCapsule().padding(start = 7.dp, end = if (show && !ring) 20.dp else 7.dp, top = 7.dp, bottom = 7.dp),
+    if (LocalDockSpeed.current != 0) Row(Modifier.heightIn(min = 72.dp).then(behind).padding(start = 7.dp, end = if (show && !ring) 20.dp else 7.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (lim != null) SpeedLimitSign(engine, (if (swap) 76.dp else 58.dp) * sk)
         // (as wide as three figures always, so the capsule doesn't change size as you speed up)
-        if (show && ring) DockRing(engine, num, col, if (swap) 58.dp else 60.dp)
+        if (show && ring) DockRing(engine, num, col, if (swap) 58.dp else 60.dp, plain)
         else if (show) Column(Modifier.widthIn(min = if (swap) 34.dp else 48.dp).padding(start = if (lim == null) 13.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(num, color = col, fontSize = if (swap) 27.sp else 40.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 28.sp else 42.sp)
+            SpeedFigures(num, col, if (swap) 27.sp else 40.sp, if (swap) 28.sp else 42.sp, plain)
         }
-    } else Column(Modifier.width(maxOf(if (swap) 96.dp else 80.dp, (if (swap) 82.dp else 66.dp) * sk + 14.dp)).dockCapsule().padding(start = 7.dp, end = 7.dp, top = if (lim != null || ring) 7.dp else 16.dp, bottom = if (show && !ring) 16.dp else 7.dp),
+    } else Column(Modifier.width(maxOf(if (swap) 96.dp else 80.dp, (if (swap) 82.dp else 66.dp) * sk + 14.dp)).then(behind).padding(start = 7.dp, end = 7.dp, top = if (lim != null || ring) 7.dp else 16.dp, bottom = if (show && !ring) 16.dp else 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (lim != null) SpeedLimitSign(engine, (if (swap) 82.dp else 66.dp) * sk)
-        if (show && ring) DockRing(engine, num, col, if (swap) 62.dp else 66.dp)
+        if (show && ring) DockRing(engine, num, col, if (swap) 62.dp else 66.dp, plain)
         else if (show) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(num, color = col, fontSize = if (swap) 29.sp else if (num.length >= 3) 37.sp else 44.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = if (swap) 30.sp else 46.sp)
+            SpeedFigures(num, col, if (swap) 29.sp else if (num.length >= 3) 37.sp else 44.sp, if (swap) 30.sp else 46.sp, plain)
         }
+    }
+}
+
+/** Your speed in figures; [edged]: with the card's colour round them, for straight on the map. */
+@Composable
+internal fun SpeedFigures(num: String, col: Color, size: androidx.compose.ui.unit.TextUnit, line: androidx.compose.ui.unit.TextUnit, edged: Boolean) {
+    val edge = LocalVw.current.surface.copy(alpha = 1f)
+    Box(contentAlignment = Alignment.Center) {
+        if (edged) {
+            val w = with(androidx.compose.ui.platform.LocalDensity.current) { 5.dp.toPx() }
+            val st = remember(w) { androidx.compose.ui.text.TextStyle(drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(w, join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
+            Text(num, color = edge, fontSize = size, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = line, style = st, modifier = Modifier.clearAndSetSemantics { })
+        }
+        Text(num, color = col, fontSize = size, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = line)
     }
 }
 
 /** Your speed in a ring that fills towards the limit (full at 20% over it, or at 70 mph where there is none) and warms to amber, then red. */
 @Composable
-private fun DockRing(engine: NavEngine, num: String, col: Color, d: Dp) {
+private fun DockRing(engine: NavEngine, num: String, col: Color, d: Dp, plain: Boolean) {
     val c = LocalVw.current
     val lim = shownLimit(engine)
     val full = if (lim != null && lim > 0) lim * 1.2 else 31.3
     val part = androidx.compose.animation.core.animateFloatAsState(((shownSpeed(engine) ?: 0.0) / full).toFloat().coerceIn(0f, 1f), tween(350), label = "ring")
     val tint = speedTint(engine)
     val arc = androidx.compose.animation.animateColorAsState(if (tint == null) c.accent else if (tint == Bad) Bad else Warn, tween(400), label = "ringCol")
-    val back = c.text.copy(alpha = 0.13f); val mark = c.text.copy(alpha = 0.75f)
+    val back = c.text.copy(alpha = if (plain) 0.28f else 0.13f); val edge = c.surface.copy(alpha = 1f); val mark = c.text.copy(alpha = 0.75f)
     Box(Modifier.size(d), contentAlignment = Alignment.Center) {
         // (the speed is read only while drawing, so the ring moving redraws just this)
         androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
             val w = 6.dp.toPx(); val r = size.minDimension / 2f - w / 2f - 1.dp.toPx()
             val tl = androidx.compose.ui.geometry.Offset(center.x - r, center.y - r); val box = androidx.compose.ui.geometry.Size(r * 2f, r * 2f)
             val line = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            if (plain) drawArc(edge, 135f, 270f, false, tl, box, style = androidx.compose.ui.graphics.drawscope.Stroke(w + 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             drawArc(back, 135f, 270f, false, tl, box, style = line)
             if (part.value > 0.005f) drawArc(arc.value, 135f, 270f * part.value, false, tl, box, style = line)
             if (lim != null && lim > 0) rotate(135f + 270f / 1.2f) {
@@ -325,7 +344,7 @@ private fun DockRing(engine: NavEngine, num: String, col: Color, d: Dp) {
             }
         }
         // (no "mph" or "km/h" under it: the limit sign beside it is in the same unit, and the number can be bigger)
-        Text(num, color = col, fontSize = if (num.length >= 3) 24.sp else 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false, lineHeight = 32.sp)
+        SpeedFigures(num, col, if (num.length >= 3) 24.sp else 30.sp, 32.sp, plain)
     }
 }
 

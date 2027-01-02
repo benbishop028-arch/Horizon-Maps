@@ -210,7 +210,7 @@ Long pages open with their basics, and any setting you've changed. **More settin
 *Speedometer, limits, warnings*
 
 **Speedometer**
-- **Your speed next to the limit**, **Speedometer ring** (fills towards the limit, amber then red), **Big speed limit sign** (the limit big, your speed small) and **Speed limit and speedometer size**.
+- **Your speed next to the limit**, **Speedometer ring** (fills towards the limit, amber then red), **No background** (your speed and the sign straight on the map), **Big speed limit sign** (the limit big, your speed small) and **Speed limit and speedometer size**.
 
 **Speed limits**
 - **Show speed limits**: off hides the limit sign, the warnings for going over it and the limit signs on the map.

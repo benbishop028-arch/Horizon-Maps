@@ -215,6 +215,8 @@ internal object PreferenceKeys {
     const val AUTO_START_SECONDS = "autostartseconds"
     /** A place asked for by voice starts by itself after the countdown too, instead of waiting for a tap (JoCarBin #923). */
     const val VOICE_AUTO_START = "voiceautostart"
+    /** Your speed and the limit sign straight on the map, with no card behind them (bug67 #938). */
+    const val SPEED_PLAIN = "speedplain"
     // Additional legacy keys centralised without changing their persisted names.
     const val AMBMAP = "ambmap"
     const val AMBREACT = "ambreact"
