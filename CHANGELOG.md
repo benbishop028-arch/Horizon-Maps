@@ -4,6 +4,15 @@ Everything that has changed in Horizon Nav, newest first. Each version lists wha
 
 ## Unreleased
 
+### New
+- Four 3D models for Horizon Plus: drive as a Hippie Van, a Dolphin, Saint Nicholas or Santa’s Sleigh. Choose one under Model shape in Settings, in the Google Play version (thanks to mronion212, #934)
+
+### Improved
+- Smoother map on a route: finding the 3D buildings that hide your route takes far less work (thanks to SonicBjork, #950)
+
+### Fixed
+- Close the app when the car disconnects: it now works on phones where Android Auto never says the car has gone, by watching the car's Bluetooth too, and when you drive with just the phone. It has moved from Settings › Android Auto to Settings › Turn & trip cards › Arriving, and is still off unless you turn it on (thanks to SonicBjork, #951)
+
 ## 1.0.1569 — 2 Jan 2027
 
 ### New
