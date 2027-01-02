@@ -172,4 +172,22 @@ class SharedReportLogicTest {
         // (a mobile camera reported in Horizon always shows, wherever it is)
         assertFalse(SharedReportLogic.knownCamera(cam("user"), known))
     }
+
+    @Test fun reportsWhereTheMapIsLookedAtAreDrawnToo() {
+        val t = 1_800_000_000L; val me = LL(50.9, -1.4); val there = LL(41.0, 29.0)
+        fun r(id: String, at: LL) = SharedReport(id, "hazard", at.lat, at.lon, -1, t - 60, t - 60, t + 3600, 0, 0, false, "pusula")
+        val l = listOf(r("near", me), r("far", there), r("elsewhere", LL(48.0, 2.0)))
+        val view = doubleArrayOf(28.9, 40.9, 29.1, 41.1)
+        val look = SharedReportLogic.lookingAt(view, me)
+        assertEquals(listOf("near", "far"), SharedReportLogic.markersAt(l, me, look, t, { true }).map { it.report.id })
+        assertEquals(listOf("near"), SharedReportLogic.markersAt(l, me, null, t, { true }).map { it.report.id })
+        // (following yourself, zoomed right out, or no map: nothing more)
+        assertEquals(null, SharedReportLogic.lookingAt(doubleArrayOf(-1.5, 50.8, -1.3, 51.0), me))
+        assertEquals(null, SharedReportLogic.lookingAt(doubleArrayOf(20.0, 35.0, 35.0, 45.0), me))
+        assertEquals(null, SharedReportLogic.lookingAt(null, me))
+        // (the two areas overlapping: each report once)
+        val close = LL(51.05, -1.4)
+        val both = SharedReportLogic.markersAt(listOf(r("a", LL(51.0, -1.4)), r("b", LL(51.25, -1.4))), me, close, t, { true }).map { it.report.id }
+        assertEquals(listOf("a", "b"), both)
+    }
 }

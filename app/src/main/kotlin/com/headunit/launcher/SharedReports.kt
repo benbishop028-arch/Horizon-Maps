@@ -181,6 +181,26 @@ object SharedReportLogic {
         return groups.sortedBy { it.x * it.x + it.y * it.y }.take(maxMarkers).map { SharedMarker(it.best, it.count) }
     }
 
+    /**
+     * The middle of the map on screen ([view]: west, south, east, north) when it's been moved well away from [at] (you) and isn't
+     * zoomed out too far to ask for; else null. Reports there are fetched and drawn too, not just the ones near you.
+     */
+    fun lookingAt(view: DoubleArray?, at: LL): LL? {
+        if (view == null || view.size != 4 || view[2] - view[0] !in 0.0..MAX_VIEW || view[3] - view[1] !in 0.0..MAX_VIEW) return null
+        val c = LL((view[1] + view[3]) / 2, (view[0] + view[2]) / 2)
+        return if (Geo.dist(c, at) > 10_000.0) c else null
+    }
+
+    /** [markers] near [at] (you) and near [look] (the map on screen, when that's somewhere else), each report drawn once. */
+    fun markersAt(list: List<SharedReport>, at: LL, look: LL?, nowSec: Long, ok: (String) -> Boolean, own: List<Pair<String, LL>> = emptyList()): List<SharedMarker> {
+        val near = markers(list, at, nowSec, ok, own)
+        if (look == null) return near
+        // (the same square [markers] draws round you)
+        val lonM = 111_320.0 * max(0.2, cos(Math.toRadians(at.lat)))
+        val rest = list.filter { abs(it.lat - at.lat) * 111_320.0 > 30_000.0 || abs(it.lon - at.lon) * lonM > 30_000.0 }
+        return near + markers(rest, look, nowSec, ok, own)
+    }
+
     /** The map badge for a marker: the count when it stands for several (2-9, 10 for more), else 1 (a tick) when confirmed, else 0. */
     fun badge(count: Int, sure: Boolean): Int = when { count > 9 -> 10; count > 1 -> count; sure -> 1; else -> 0 }
 

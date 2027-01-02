@@ -8241,6 +8241,9 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
     @Volatile private var sharedNear: List<SharedReport> = emptyList()
     private var sharedSortAt = 0L
     private var sharedSortPos: LL? = null
+    /** Where the map was being looked at, away from you, when reports were last asked for and last sorted. */
+    private var sharedLookAsked: LL? = null
+    private var sharedSortLook: LL? = null
     private var sharedSortVersion = -1
     private var sharedSortRules = ""
     private val sharedAlerted = HashSet<String>()
@@ -8318,15 +8321,18 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         val now = System.currentTimeMillis()
         // the reports kept from last time, read once in the background (so they're there with no signal, or in offline mode)
         if (!sharedLoadAsked) { sharedLoadAsked = true; scope.launch(Dispatchers.IO) { try { SharedReportSync.load(ctx.filesDir, prefs) } catch (e: Exception) { } } }
+        // the map moved somewhere else: reports there are wanted as well
+        val view = try { map.visibleBox() } catch (e: Throwable) { null }
+        val look = SharedReportLogic.lookingAt(view, p.pos)
         if (!sharedBusy && !Net.offline) {
             val r = route
             // (when the fetch was last tried is kept for the whole app: the phone and Android Auto never both fetch)
             val lastAt = SharedReportSync.triedAt
             val moved = SharedReportSync.triedPos?.let { Geo.dist(it, p.pos) } ?: Double.MAX_VALUE
             val every = SharedReportLogic.refreshEvery(p.speed, r != null)
-            if (now - lastAt > every || (moved > 6_000.0 && now - lastAt > 45_000L)) {
-                SharedReportSync.triedAt = now; SharedReportSync.triedPos = p.pos
-                val view = try { map.visibleBox() } catch (e: Throwable) { null }
+            val newLook = look != null && sharedLookAsked.let { it == null || Geo.dist(it, look) > 10_000.0 }
+            if (now - lastAt > every || (moved > 6_000.0 && now - lastAt > 45_000L) || (newLook && now - lastAt > 10_000L)) {
+                SharedReportSync.triedAt = now; SharedReportSync.triedPos = p.pos; sharedLookAsked = look
                 val ahead = if (r != null) SharedReportLogic.routeAhead(r.pts, r.cum, hzProgress) else listOf(p.pos)
                 sharedBusy = true
                 scope.launch(Dispatchers.IO) {
@@ -8342,9 +8348,10 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         }
         // re-sort what to draw and warn about: when new reports came, the rules changed, or every 1.5 km / 2 minutes
         val sp = sharedSortPos
+        val lookMoved = look != null && sharedSortLook.let { it == null || Geo.dist(it, look) > 10_000.0 }
         val rulesKey = sharedOffText + "|" + detectedCountry + "|" + SharedReportSync.rules.hashCode()
-        if (SharedReportSync.version != sharedSortVersion || rulesKey != sharedSortRules || sp == null || Geo.dist(sp, p.pos) > 1_500.0 || now - sharedSortAt > 120_000L) {
-            sharedSortVersion = SharedReportSync.version; sharedSortRules = rulesKey; sharedSortPos = p.pos; sharedSortAt = now
+        if (SharedReportSync.version != sharedSortVersion || rulesKey != sharedSortRules || sp == null || Geo.dist(sp, p.pos) > 1_500.0 || lookMoved || now - sharedSortAt > 120_000L) {
+            sharedSortVersion = SharedReportSync.version; sharedSortRules = rulesKey; sharedSortPos = p.pos; sharedSortLook = look; sharedSortAt = now
             val at = p.pos
             val own = reportsActive().map { it.kind to it.pos }
             val off = sharedOffTypes(); val rules = SharedReportSync.rules; val cc = detectedCountry; val cams = cameras
@@ -8354,7 +8361,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
                     val sec = System.currentTimeMillis() / 1000L
                     val ok = { t: String -> SharedReportLogic.allowed(t, off, rules, cc) }
                     // (with a badge: the count when several are grouped, else a tick when confirmed; see MapBinding.setHazards)
-                    val m = SharedReportLogic.markers(list, at, sec, ok, own).map { LL(it.report.lat, it.report.lon) to it }
+                    val m = SharedReportLogic.markersAt(list, at, look, sec, ok, own).map { LL(it.report.lat, it.report.lon) to it }
                     m to SharedReportLogic.near(list, at, sec, ok)
                 }
                 sharedPins = pins; sharedNear = near
