@@ -100,7 +100,8 @@ test("the monthly cap holds for everyone at once, through a restart, until the m
     const r = await ask(env); assert.equal(r.status, 429); assert.deepEqual(await r.json(), { error: "month" });
   });
   assert.equal(asked.length, 5);
-  const jan = Date.parse("2027-01-31T23:59:59Z") / 1000, few = { kind: "flow", month: 1, day: 9 };
+  // (a month that isn't the real one: that has its five above)
+  const jan = Date.parse("2001-01-31T23:59:59Z") / 1000, few = { kind: "flow", month: 1, day: 9 };
   assert.equal(await take(env.DB, "x", jan, few), ""); assert.equal(await take(env.DB, "x", jan, few), "month"); assert.equal(await take(env.DB, "x", jan + 1, few), "");
 });
 
