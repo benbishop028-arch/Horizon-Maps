@@ -1525,7 +1525,7 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
     val ctx = LocalContext.current
     val sc = rememberCoroutineScope()
     SGroup(L.t("Fuel prices"), footer = L.t("Live prices come from the government's Fuel Finder scheme. It's free: on gov.uk search \"Fuel Finder\", register as an information recipient with a GOV.UK One Login, then paste the client ID and secret here. Without them the fuel list still works, just without prices.")) {
-        SChoice(L.t("Your fuel"), listOf("E10" to L.t("Unleaded"), "E5" to L.t("Super"), "B7" to L.t("Diesel"), "E85" to L.t("Bioethanol (E85)"), "LPG" to L.t("LPG (Autogas)"), "EV" to L.t("Electric")), prefs.s(PreferenceKeys.FUEL_TYPE, "E10"), def = "E10") { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
+        SChoice(L.t("Your fuel"), fuelKinds(), prefs.s(PreferenceKeys.FUEL_TYPE, "E10"), def = "E10") { prefs.put(PreferenceKeys.FUEL_TYPE, it) }
         // (electric: only ever when the trip needs a charge, so there's nothing to choose but on or off)
         if (prefs.s(PreferenceKeys.FUEL_TYPE, "E10") == "EV") SToggle(prefs, L.t("Suggest a fuel stop on long trips"), PreferenceKeys.SMARTFUEL, true, (if (mi) L.t("Over about 95 miles") else L.t("Over about 150 km")) + L.t(", a charging point along the way with the shortest detour"))
         else {
@@ -1583,8 +1583,10 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         // as it's normally written, in that currency: bijindas)
         val cur = moneyCurrency(prefs)
         val small = smallUnitPrices(cur)
+        // (pence is how it's written in Britain; elsewhere it's euros or dollars, catman-hugo #954)
+        val pence = cur.currencyCode in setOf("GBP", "GIP", "IMP", "JEP")
         val sym = try { cur.getSymbol(java.util.Locale.getDefault()) } catch (e: Exception) { cur.currencyCode }
-        SFieldItem(if (!small) L.t("Electricity price per kWh ({0})", sym) else if (mi) L.t("Electricity price (pence per kWh)") else L.t("Electricity price (cents per kWh)"), prefs.s(PreferenceKeys.EVPPK, ""), placeholder = if (small) L.t("e.g. 28") else "", number = true) { s -> prefs.put(PreferenceKeys.EVPPK, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
+        SFieldItem(if (!pence) L.t("Electricity price per kWh ({0})", sym) else L.t("Electricity price (pence per kWh)"), mainUnit(prefs.s(PreferenceKeys.EVPPK, ""), small && !pence, 2.0), placeholder = if (pence) L.t("e.g. 28") else if (small) examplePrice("0.28") else "", number = true) { s -> prefs.put(PreferenceKeys.EVPPK, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) }
         // (only with car data on and allowed, Settings > Android Auto: the battery level it learns from comes from there)
         if (prefs.b(PreferenceKeys.CAR_DATA, true) && carDataAllowed(ctx)) SToggle(prefs, L.t("Learn from your driving"), PreferenceKeys.EV_LEARN, true, L.t("Your car's battery use is learned from real driving, to improve the battery estimate. At the moment this only works with Android Auto, and only if your car supports car data and shares its battery level"))
     } else SGroup(L.t("Fuel cost on the route options"), footer = L.t("With both filled in, each route shows roughly what it will cost in fuel.")) {
@@ -1595,9 +1597,11 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
         }
         val cur = moneyCurrency(prefs)
         val small = smallUnitPrices(cur)
+        // (pence is how it's written in Britain; elsewhere it's euros or dollars, catman-hugo #954)
+        val pence = cur.currencyCode in setOf("GBP", "GIP", "IMP", "JEP")
         val sym = try { cur.getSymbol(java.util.Locale.getDefault()) } catch (e: Exception) { cur.currencyCode }
         // (each is no use without the other)
-        OnBasics { SFieldItem(if (!small) L.t("Fuel price per litre ({0})", sym) else if (mi) L.t("Fuel price (pence per litre)") else L.t("Fuel price (cents per litre)"), prefs.s(PreferenceKeys.FUELPPL, ""), placeholder = if (small) L.t("e.g. 139.9") else "", number = true) { s -> prefs.put(PreferenceKeys.FUELPPL, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) } }
+        OnBasics { SFieldItem(if (!pence) L.t("Fuel price per litre ({0})", sym) else L.t("Fuel price (pence per litre)"), mainUnit(prefs.s(PreferenceKeys.FUELPPL, ""), small && !pence, 10.0), placeholder = if (pence) L.t("e.g. 139.9") else if (small) examplePrice("1.899") else "", number = true) { s -> prefs.put(PreferenceKeys.FUELPPL, s.filter { it.isDigit() || it == '.' || it == ',' }.take(6)) } }
     }
     OnMore(L.t("What your car has learned"), n = 0) { EvLearnedGroup(prefs, engine) }
     // (ZarulOfficial #316)
@@ -1606,6 +1610,15 @@ private fun FuelSection(prefs: Prefs, engine: NavEngine) {
     }
 }
 
+
+/** A price typed in cents before the box asked for euros, as it's asked for now ("189.9" to "1.899"); one already in euros (under [from]) as it is. */
+internal fun mainUnit(raw: String, convert: Boolean, from: Double): String {
+    val v = raw.trim().replace(',', '.').toDoubleOrNull() ?: return raw
+    return if (!convert || v < from) raw else java.math.BigDecimal(v.toString()).movePointLeft(2).stripTrailingZeros().toPlainString()
+}
+
+/** An example price with the language's own decimal comma or point. */
+private fun examplePrice(p: String): String = p.replace('.', java.text.DecimalFormatSymbols.getInstance(L.locale).decimalSeparator.let { if (it == ',') ',' else '.' })
 
 /** What the app has learned about the electric car from its drives, next to the start figures. Only there once something has been learned. */
 @Composable

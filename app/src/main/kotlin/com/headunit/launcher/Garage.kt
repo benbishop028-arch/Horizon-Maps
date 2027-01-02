@@ -58,7 +58,8 @@ internal object Garage {
     private fun live(prefs: Prefs): Map<String, String> = (KEYS + MORE).mapNotNull { k -> prefs.s(k, "").takeIf { it.isNotBlank() }?.let { k to it } }.toMap() + (FULL to "1")
 
     private fun bringOut(prefs: Prefs, v: Saved) {
-        for (k in if (v.full) KEYS + MORE else KEYS) { val x = v.set[k]; if (x == null) prefs.remove(k) else prefs.put(k, x) }
+        // (one saved before 2027 brings out only what it has of the rest: its fuel, chosen since)
+        for (k in if (v.full) KEYS + MORE else KEYS + MORE.filter { it in v.set }) { val x = v.set[k]; if (x == null) prefs.remove(k) else prefs.put(k, x) }
         prefs.put(PreferenceKeys.VEHICLE_IN_USE, v.id)
         Vehicle.load(prefs)
     }
@@ -73,15 +74,23 @@ internal object Garage {
     }
 
     /** Adds one and switches to it; it starts with the sizes of the one in use. [first]: what the vehicle you already had is called. */
-    fun add(prefs: Prefs, name: String, kind: String, first: String) {
+    fun add(prefs: Prefs, name: String, kind: String, first: String, fuel: String = "") {
         var l = all(prefs)
         if (l.size >= MOST) return
         if (l.isEmpty()) { l = listOf(Saved("1", first, live(prefs))); prefs.put(PreferenceKeys.VEHICLE_IN_USE, "1") }
         val v = Saved(((l.mapNotNull { it.id.toIntOrNull() }.maxOrNull() ?: 0) + 1).toString(), name, live(prefs))
         prefs.put(PreferenceKeys.VEHICLES, write(l + v))
         bringOut(prefs, v)
+        if (fuel.isNotBlank()) prefs.put(PreferenceKeys.FUEL_TYPE, fuel)
         Vehicle.choose(prefs, kind); Vehicle.load(prefs)
     }
+
+    /** What vehicle [id] runs on, whether or not it's the one in use (desko1973 #953). */
+    fun fuel(prefs: Prefs, id: String, fuel: String) {
+        if (id == inUse(prefs)) prefs.put(PreferenceKeys.FUEL_TYPE, fuel)
+        else prefs.put(PreferenceKeys.VEHICLES, write(fuelled(all(prefs), id, fuel)))
+    }
+    fun fuelled(l: List<Saved>, id: String, fuel: String): List<Saved> = l.map { if (it.id == id) Saved(it.id, it.name, it.set + (PreferenceKeys.FUEL_TYPE to fuel)) else it }
 
     /** Vehicle [id] linked to the Bluetooth device [address], and no other with it; blank takes the link away. */
     fun link(prefs: Prefs, id: String, address: String, name: String) = prefs.put(PreferenceKeys.VEHICLES, write(linked(all(prefs), id, address, name)))
