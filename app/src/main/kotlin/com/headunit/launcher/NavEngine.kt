@@ -5658,7 +5658,37 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         try { checkAlpr(p) } catch (e: Exception) { }
         try { checkLorry() } catch (e: Exception) { }
         noteCameraBan()
+        try { cruiseAverages(p, now) } catch (e: Exception) { }
         try { checkCameras(p, now) } finally { try { checkMine(p) } catch (e: Exception) { } }
+    }
+
+    private val cruiseAvg = CruiseAvg()
+    private var cruiseZones: List<AvgDef> = emptyList()
+    private var cruiseZonesAt: LL? = null
+    /** Average speed checks with no route: said as you come up to one, as you drive in and when your average is too high (#946). */
+    private fun cruiseAverages(p: Fix, now: Long) {
+        if (route != null || walk != null || previewing || !prefs.b(PreferenceKeys.AVGZONES, true)) { if (cruiseZonesAt != null) { cruiseAvg.reset(); cruiseZones = emptyList(); cruiseZonesAt = null }; return }
+        val had = cruiseZonesAt
+        if (AvgList.ready && (had == null || Geo.dist(had, p.pos) > 2000.0)) {
+            cruiseZonesAt = p.pos
+            scope.launch { val l = withContext(Dispatchers.Default) { AvgList.near(listOf(p.pos)) }.orEmpty(); if (route == null) cruiseZones = l }
+        }
+        if (cruiseZones.isEmpty() && !cruiseAvg.inside) return
+        when (val e = cruiseAvg.tick(cruiseZones, p.pos, p.heading, p.speed, now, max(500.0, p.speed * 18.0), speedLimit)) {
+            null -> return
+            is CruiseAvg.Event.Ahead -> {
+                chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+                raiseAlert("avg", L.t("Average speed check ahead, {0} long", Geo.fmtDist(e.lengthM, imperial)), 6000)
+                speak(L.voiced { L.t("Average speed check ahead") }, true)
+            }
+            is CruiseAvg.Event.Entered -> {
+                chime(android.media.ToneGenerator.TONE_PROP_PROMPT)
+                raiseAlert("avg", L.t("Average speed check for {0}", Geo.fmtDist(e.lengthM, imperial)), 6000)
+                speak(L.voiced { L.t("Average speed check for {0}", Geo.spoken(e.lengthM, imperial)) }, true)
+            }
+            CruiseAvg.Event.Over -> { chime(android.media.ToneGenerator.TONE_PROP_BEEP2); speak(L.voiced { L.t("Your average speed is over the limit") }, true) }
+            CruiseAvg.Event.Ended -> toast(L.t("End of average speed check"), 2500)
+        }
     }
 
     /** The app's own speed cameras: fetched round you, drawn, and warned about as you come up to one. */
@@ -5706,6 +5736,7 @@ class NavEngine(private val ctx: Context, val prefs: Prefs, val map: MapBinding)
         } else if (p.speed > 3.0) {
             for (c in cameras) {
                 val d = Geo.dist(p.pos, c)
+                if (d < soonD && cruiseZones.isNotEmpty() && cruiseAvg.starts(cruiseZones, c, p.heading)) continue
                 val early = d > warnAt && d < soonD && !CamRoads.knows(c)
                 if (!early && (d > warnAt || d >= bestD)) continue
                 val diff = abs(((Geo.bearing(p.pos, c) - p.heading + 540.0) % 360.0) - 180.0)
